@@ -1,0 +1,407 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root,
+:root[data-theme="claro-gelo"] {
+  color-scheme: light;
+  --surface-canvas: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --surface-subtle-alt: #f8fafc;
+  --surface-hover: #f1f5f9;
+  --surface-menu1: #ffffff;
+  --surface-menu2: #fcfdff;
+  --border-primary: #cbd5e1;
+  --border-subtle: #e2e8f0;
+  --border-menu1: #cbd5e1;
+  --border-menu2: #cbd5e1;
+  --shadow-menu1: 2px 0 14px -6px rgba(15, 43, 91, 0.14);
+  --shadow-menu2: 2px 0 12px -6px rgba(15, 43, 91, 0.12);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --accent-primary: #0f2b5b;
+  --accent-hover: #173b7a;
+  --accent-soft: #eff6ff;
+  --accent-border: #93c5fd;
+  --table-head: #0f3470;
+
+  /* Semantic tokens mapped across existing views */
+  --page: var(--surface-canvas);
+  --surface: var(--surface-card);
+  --surface-raised: var(--surface-subtle);
+  --border: var(--border-subtle);
+  --text: var(--text-primary);
+  --muted: var(--text-muted);
+  --blue: #0f2b5b;
+  --blue-bg: #eff6ff;
+  --blue-border: #bfdbfe;
+  --orange: #c2410c;
+  --orange-hover: #9a3412;
+  --danger: #dc2626;
+  --emerald: #15803d;
+  --shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="claro-marfim"] {
+  color-scheme: light;
+  --surface-canvas: #f5f2ea;
+  --surface-card: #fffdf8;
+  --surface-subtle: #ece7dc;
+  --surface-subtle-alt: #f4f0e6;
+  --surface-hover: #ebe5d8;
+  --surface-menu1: #fffdf7;
+  --surface-menu2: #fcfaf3;
+  --border-primary: #d6cfc0;
+  --border-subtle: #e5dfd2;
+  --border-menu1: #cec6b5;
+  --border-menu2: #cfc7b6;
+  --shadow-menu1: 2px 0 14px -6px rgba(68, 56, 36, 0.14);
+  --shadow-menu2: 2px 0 12px -6px rgba(68, 56, 36, 0.12);
+  --text-primary: #1c1917;
+  --text-secondary: #44403c;
+  --text-muted: #78716c;
+  --accent-primary: #163669;
+  --accent-hover: #1e4687;
+  --accent-soft: #eef4fc;
+  --accent-border: #adc5eb;
+  --table-head: #163669;
+
+  --page: var(--surface-canvas);
+  --surface: var(--surface-card);
+  --surface-raised: var(--surface-subtle);
+  --border: var(--border-subtle);
+  --text: var(--text-primary);
+  --muted: var(--text-muted);
+  --blue: #163669;
+  --blue-bg: #eef4fc;
+  --blue-border: #c2d4f0;
+  --orange: #c2410c;
+  --orange-hover: #9a3412;
+  --danger: #dc2626;
+  --emerald: #15803d;
+  --shadow: 0 18px 40px rgba(41, 37, 36, 0.14);
+}
+
+:root[data-theme="claro-azulado"] {
+  color-scheme: light;
+  --surface-canvas: #e9eff6;
+  --surface-card: #f8fbff;
+  --surface-subtle: #dde6f2;
+  --surface-subtle-alt: #eef3fa;
+  --surface-hover: #e1eaf5;
+  --surface-menu1: #ffffff;
+  --surface-menu2: #f4f8fe;
+  --border-primary: #c0cde0;
+  --border-subtle: #d5dfed;
+  --border-menu1: #b8c7dc;
+  --border-menu2: #b8c7dc;
+  --shadow-menu1: 2px 0 16px -6px rgba(15, 43, 91, 0.16);
+  --shadow-menu2: 2px 0 14px -6px rgba(15, 43, 91, 0.14);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #52637a;
+  --accent-primary: #0d2854;
+  --accent-hover: #153b7a;
+  --accent-soft: #e0edff;
+  --accent-border: #99bdf2;
+  --table-head: #0f3470;
+
+  --page: var(--surface-canvas);
+  --surface: var(--surface-card);
+  --surface-raised: var(--surface-subtle);
+  --border: var(--border-subtle);
+  --text: var(--text-primary);
+  --muted: var(--text-muted);
+  --blue: #0d2854;
+  --blue-bg: #e0edff;
+  --blue-border: #b3cef5;
+  --orange: #c2410c;
+  --orange-hover: #9a3412;
+  --danger: #dc2626;
+  --emerald: #15803d;
+  --shadow: 0 18px 40px rgba(15, 43, 91, 0.15);
+}
+
+:root[data-theme="escuro-grafite"] {
+  color-scheme: dark;
+  --surface-canvas: #0f1115;
+  --surface-card: #161920;
+  --surface-subtle: #1d212b;
+  --surface-subtle-alt: #13161c;
+  --surface-hover: #222733;
+  --surface-menu1: #13161c;
+  --surface-menu2: #15181f;
+  --border-primary: #2c3240;
+  --border-subtle: #212530;
+  --border-menu1: #242936;
+  --border-menu2: #242936;
+  --shadow-menu1: 3px 0 18px -4px rgba(0, 0, 0, 0.45);
+  --shadow-menu2: 3px 0 16px -4px rgba(0, 0, 0, 0.38);
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b95a7;
+  --accent-primary: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --accent-border: rgba(96, 165, 250, 0.28);
+  --table-head: #1b2230;
+
+  --page: var(--surface-canvas);
+  --surface: var(--surface-card);
+  --surface-raised: var(--surface-subtle);
+  --border: var(--border-subtle);
+  --text: var(--text-primary);
+  --muted: var(--text-muted);
+  --blue: #60a5fa;
+  --blue-bg: rgba(59, 130, 246, 0.14);
+  --blue-border: rgba(96, 165, 250, 0.28);
+  --orange: #fb923c;
+  --orange-hover: #f97316;
+  --danger: #f87171;
+  --emerald: #34d399;
+  --shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme="escuro-noite"] {
+  color-scheme: dark;
+  --surface-canvas: #0d1117;
+  --surface-card: #161b22;
+  --surface-subtle: #1c222d;
+  --surface-subtle-alt: #11161e;
+  --surface-hover: #212836;
+  --surface-menu1: #10151d;
+  --surface-menu2: #131821;
+  --border-primary: #30363d;
+  --border-subtle: #21262d;
+  --border-menu1: #232933;
+  --border-menu2: #232933;
+  --shadow-menu1: 3px 0 18px -4px rgba(1, 4, 9, 0.55);
+  --shadow-menu2: 3px 0 16px -4px rgba(1, 4, 9, 0.45);
+  --text-primary: #f0f6fc;
+  --text-secondary: #c9d1d9;
+  --text-muted: #8b949e;
+  --accent-primary: #2f81f7;
+  --accent-hover: #1f6feb;
+  --accent-soft: rgba(47, 129, 247, 0.14);
+  --accent-border: rgba(88, 166, 255, 0.3);
+  --table-head: #192231;
+
+  --page: var(--surface-canvas);
+  --surface: var(--surface-card);
+  --surface-raised: var(--surface-subtle);
+  --border: var(--border-subtle);
+  --text: var(--text-primary);
+  --muted: var(--text-muted);
+  --blue: #58a6ff;
+  --blue-bg: rgba(47, 129, 247, 0.14);
+  --blue-border: rgba(88, 166, 255, 0.3);
+  --orange: #f0883e;
+  --orange-hover: #db6d28;
+  --danger: #f85149;
+  --emerald: #3fb950;
+  --shadow: 0 20px 50px rgba(1, 4, 9, 0.65);
+}
+
+:root[data-theme="escuro-carbono"] {
+  color-scheme: dark;
+  --surface-canvas: #141312;
+  --surface-card: #1c1b19;
+  --surface-subtle: #242220;
+  --surface-subtle-alt: #171614;
+  --surface-hover: #2a2825;
+  --surface-menu1: #181715;
+  --surface-menu2: #1a1917;
+  --border-primary: #36332e;
+  --border-subtle: #282622;
+  --border-menu1: #2b2925;
+  --border-menu2: #2b2925;
+  --shadow-menu1: 3px 0 18px -4px rgba(0, 0, 0, 0.55);
+  --shadow-menu2: 3px 0 16px -4px rgba(0, 0, 0, 0.45);
+  --text-primary: #f5f5f4;
+  --text-secondary: #d6d3d1;
+  --text-muted: #a8a29e;
+  --accent-primary: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: rgba(99, 102, 241, 0.16);
+  --accent-border: rgba(129, 140, 248, 0.32);
+  --table-head: #232226;
+
+  --page: var(--surface-canvas);
+  --surface: var(--surface-card);
+  --surface-raised: var(--surface-subtle);
+  --border: var(--border-subtle);
+  --text: var(--text-primary);
+  --muted: var(--text-muted);
+  --blue: #a5b4fc;
+  --blue-bg: rgba(99, 102, 241, 0.16);
+  --blue-border: rgba(129, 140, 248, 0.32);
+  --orange: #fb923c;
+  --orange-hover: #f97316;
+  --danger: #f87171;
+  --emerald: #34d399;
+  --shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    min-width: 0;
+    overflow-x: hidden;
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    transition: background-color 0.22s ease, color 0.22s ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.portal-menu-1 {
+  background-color: var(--surface-menu1);
+  border-color: var(--border-menu1);
+  box-shadow: var(--shadow-menu1);
+}
+
+.portal-menu-2 {
+  background-color: var(--surface-menu2);
+  border-color: var(--border-menu2);
+  box-shadow: var(--shadow-menu2);
+}
+
+.portal-canvas {
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+}
+
+.portal-header {
+  background-color: var(--surface-card);
+  border-color: var(--border-subtle);
+}
+
+/* Remove setas nativas de rolagem (▲ — ▼) em Chromium/Edge mantendo rolagem limpa */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-primary) transparent;
+  }
+
+  .portal-scroll-panel {
+    scrollbar-width: thin;
+  }
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-button,
+*::-webkit-scrollbar-button:single-button,
+*::-webkit-scrollbar-button:start:decrement,
+*::-webkit-scrollbar-button:end:increment {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+  appearance: none !important;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--border-primary);
+  border-radius: 9999px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@keyframes portalViewEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes portalPanelFade {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes portalPopoverIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-view-enter {
+  animation: 0.22s cubic-bezier(0.16, 1, 0.3, 1) both portalViewEnter;
+}
+
+.animate-panel-fade {
+  animation: 0.18s cubic-bezier(0.16, 1, 0.3, 1) both portalPanelFade;
+}
+
+.animate-popover-in {
+  animation: 0.16s cubic-bezier(0.16, 1, 0.3, 1) both portalPopoverIn;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-view-enter,
+  .animate-panel-fade,
+  .animate-popover-in {
+    animation: none;
+  }
+}
