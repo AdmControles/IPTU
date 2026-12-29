@@ -110,12 +110,15 @@ const CAPTCHA_MEGASOFT = (nome: string, host: string): PortalReasonTemplate => (
   requisitoParaLiberar: 'Token válido de reCAPTCHA v3 no navegador ou convênio/API municipal',
 });
 
-const BETHA_TIMEOUT = (nome: string, url: string): PortalReasonTemplate => ({
-  motivoCategoria: 'Timeout / portal indisponível via servidor',
-  motivoCurto: 'Não chegou à aba de guias: Betha CdWeb expirou no servidor',
-  motivoDetalhado: `Mesmo com os cadastros imobiliários importados da planilha, o portal oficial de ${nome} na plataforma Betha CdWeb (${url}) não completou conexão/handshake a partir do servidor dentro do tempo limite.`,
-  portalReferencia: `${url} (Betha CdWeb)`,
-  requisitoParaLiberar: 'Conectividade de rede externa ao domínio e-gov.betha.com.br ou abertura via navegador',
+const BETHA_CDWEB_AUTH = (
+  nome: string,
+  cdwebUrl: string,
+): PortalReasonTemplate => ({
+  motivoCategoria: 'Exige login / Gov.br ou sessão autenticada',
+  motivoCurto: 'Betha CdWeb direto (exige sessão/acesso em rede BR)',
+  motivoDetalhado: `Rota oficial direta de ${nome} no Betha CdWeb (${cdwebUrl}).`,
+  portalReferencia: cdwebUrl,
+  requisitoParaLiberar: 'Acesso direto no navegador em rede BR ou token OAuth Betha Cloud',
 });
 
 const PORTAL_REASONS: Record<string, PortalReasonTemplate> = {
@@ -175,28 +178,28 @@ const PORTAL_REASONS: Record<string, PortalReasonTemplate> = {
     requisitoParaLiberar: 'Resolução de CAPTCHA visual no portal ou sessão autenticada via Gov.br',
   },
   'uberlandia-mg': {
-    motivoCategoria: 'Exige login / Gov.br ou sessão autenticada',
-    motivoCurto: 'Não chegou à aba de guias: exige login / Gov.br',
+    motivoCategoria: 'Bloqueio por CAPTCHA / reCAPTCHA',
+    motivoCurto: 'Sem login por imóvel (HTTP 200); exige reCAPTCHA',
     motivoDetalhado:
-      'Apesar de possuir os cadastros importados, o portal tributário de Uberlândia solicita autenticação do contribuinte para avançar até a aba de débitos detalhados do imóvel.',
-    portalReferencia: 'uberlandia.mg.gov.br',
-    requisitoParaLiberar: 'Autenticação via Gov.br ou senha municipal',
+      'A rota segundavia.uberlandia.mg.gov.br/iptu é pública (sem login para imóvel), porém envia debitosPrefeituraRecaptcha com Google reCAPTCHA.',
+    portalReferencia: 'https://segundavia.uberlandia.mg.gov.br/iptu',
+    requisitoParaLiberar: 'Resolver reCAPTCHA no navegador',
   },
   'porto-alegre-rs': {
     motivoCategoria: 'Exige login / Gov.br ou sessão autenticada',
-    motivoCurto: 'Não chegou à aba de guias: exige login no e-CAC / Gov.br',
+    motivoCurto: 'Portal Guias de IPTU/TCL ativo (HTTP 200); exige login / Gov.br',
     motivoDetalhado:
-      'Os serviços fazendários de Porto Alegre exigem login via Gov.br ou e-CAC municipal para consultar e emitir guias por inscrição.',
-    portalReferencia: 'prefeitura.poa.br',
+      'Rota direta oficial extraída de prefeitura.poa.br/smf/iptu (guiaiptu.portoalegre.rs.gov.br).',
+    portalReferencia: 'https://guiaiptu.portoalegre.rs.gov.br/',
     requisitoParaLiberar: 'Autenticação via Gov.br / e-CNPJ',
   },
   'caxias-do-sul-rs': {
     motivoCategoria: 'Exige login / Gov.br ou sessão autenticada',
-    motivoCurto: 'Não chegou à aba de guias: exige autenticação',
+    motivoCurto: 'Rota direta de boletos de IPTU; exige login / Gov.br',
     motivoDetalhado:
-      'O portal de Caxias do Sul (caxias.rs.gov.br / nfse.caxias.rs.gov.br) bloqueia o acesso direto à aba de guias sem autenticação prévia.',
-    portalReferencia: 'caxias.rs.gov.br',
-    requisitoParaLiberar: 'Credenciais de contribuinte no portal municipal',
+      'Rota oficial direta de boletos de IPTU de Caxias do Sul (caxias.rs.gov.br/servicos/receita/iptu/boletos).',
+    portalReferencia: 'https://caxias.rs.gov.br/servicos/receita/iptu/boletos',
+    requisitoParaLiberar: 'Login Gov.br ou credenciais do contribuinte',
   },
   'passo-fundo-rs': {
     motivoCategoria: 'Bloqueio por CAPTCHA / reCAPTCHA',
@@ -207,47 +210,44 @@ const PORTAL_REASONS: Record<string, PortalReasonTemplate> = {
     requisitoParaLiberar: 'Resolução de CAPTCHA e login no portal GRP',
   },
   'marau-rs': {
-    motivoCategoria: 'Exige login / Gov.br ou sessão autenticada',
-    motivoCurto: 'Não chegou à aba de guias: área administrativa exige login',
+    motivoCategoria: 'Bloqueio de WAF / HTTP 403',
+    motivoCurto: 'Cloudflare (HTTP 403) bloqueou servidor externo no portal de serviços',
     motivoDetalhado:
-      'O endereço tributário de Marau (ISSWEB) encerra conexões automatizadas sem sessão autenticada na área administrativa.',
-    portalReferencia: 'issweb.pmmarau.com.br',
-    requisitoParaLiberar: 'Usuário e senha no ISSWEB Marau',
+      'Rota oficial de carnê IPTU de Marau (marau.msgestaopublica.app.br/portalservicos/carne?menu=5) protegida por Cloudflare WAF contra requisições de servidor externo.',
+    portalReferencia: 'https://marau.msgestaopublica.app.br/portalservicos/carne?menu=5',
+    requisitoParaLiberar: 'Abertura em navegador / rede brasileira',
   },
   'itabuna-ba': {
     motivoCategoria: 'Exige login / Gov.br ou sessão autenticada',
-    motivoCurto: 'Não chegou à aba de guias: portal ExtJS stateful com login',
+    motivoCurto: 'Portal EL GPI ativo (HTTP 200); interface JS interativa',
     motivoDetalhado:
-      'Apesar de possuir a inscrição 01.0267.1014.5.001, o portal da SEFAZ Itabuna opera sobre aplicação uniGUI/ExtJS stateful que exige interação visual de sessão e autenticação para abrir o módulo de guias.',
-    portalReferencia: 'publico.tributositabuna.com.br (uniGUI/ExtJS)',
-    requisitoParaLiberar: 'Sessão interativa no portal ou acesso via navegador',
+      'Rota direta oficial no EL GPI (Gestão Pública Integrada) de Itabuna; exige navegador com JavaScript/sessão interativa para emissão da guia.',
+    portalReferencia:
+      'https://gpi07.cloud.el.com.br/ServerExec/acessoBase/?idPortal=fcfe02ce-6ae8-4278-8dae-9e220e91532b&idFunc=fdac3fee-18d1-4d43-816b-e2792e692b45',
+    requisitoParaLiberar: 'Sessão interativa no portal EL GPI via navegador',
   },
 
   // Bloqueio por WAF / HTTP 403
   'rio-de-janeiro-rj': {
     motivoCategoria: 'Bloqueio de WAF / HTTP 403',
-    motivoCurto: 'Não chegou à aba de guias: WAF bloqueou a requisição',
+    motivoCurto: 'Não chegou à aba de guias: WAF bloqueou IP de servidor externo',
     motivoDetalhado:
-      'Apesar de possuir as inscrições importadas da planilha, o portal Carioca Digital / IPTU Rio responde com bloqueio de firewall ("Request Rejected") às requisições diretas de servidor.',
-    portalReferencia: 'carioca.rio (WAF)',
-    requisitoParaLiberar: 'Acesso via navegador com sessão liberada ou API oficial',
+      'Apesar de possuir as inscrições importadas da planilha, o portal Carioca Digital / IPTU Rio (carioca.rio/tema/iptu/) bloqueia requisições vindas de servidores em nuvem fora da rede brasileira e exige Identidade Carioca / Gov.br para emissão.',
+    portalReferencia: 'https://carioca.rio/tema/iptu/',
+    requisitoParaLiberar: 'Abertura pelo navegador em rede brasileira (login Gov.br) ou API oficial',
   },
   'curitiba-pr': {
     motivoCategoria: 'Bloqueio de WAF / HTTP 403',
-    motivoCurto: 'Não chegou à aba de guias: HTTP 403 WAF + CAPTCHA',
+    motivoCurto: 'Akamai EdgeSuite (HTTP 403) bloqueando servidor em nuvem',
     motivoDetalhado:
-      'Apesar de possuir as inscrições importadas da planilha, o emissor de DAM IPTU de Curitiba retorna HTTP 403 (WAF) em chamadas automatizadas e exige CAPTCHA / Gov.br no acesso web.',
-    portalReferencia: 'iptu-dam.curitiba.pr.gov.br',
-    requisitoParaLiberar: 'Acesso via navegador autenticado com liberação de WAF',
+      'O emissor de DAM IPTU e o portal CND de Curitiba retornam HTTP 403 (Akamai EdgeSuite) para o IP de servidor em nuvem. Para CND fiscal existe conector Infosimples pronto; para guias de IPTU, abra pelo navegador em rede brasileira.',
+    portalReferencia: 'https://iptu-dam.curitiba.pr.gov.br',
+    requisitoParaLiberar: 'Acesso via navegador em rede brasileira (Gov.br/CAPTCHA) ou API Infosimples para CND',
   },
-  'herval-d-oeste-sc': {
-    motivoCategoria: 'Bloqueio de WAF / HTTP 403',
-    motivoCurto: 'Não chegou à aba de guias: portal retornou HTTP 403',
-    motivoDetalhado:
-      'Apesar de possuir 30 imóveis com Nº Cadastro importados, o servidor web de Herval d\'Oeste retornou HTTP 403 Forbidden para a conexão automatizada.',
-    portalReferencia: 'hervaldoeste.sc.gov.br',
-    requisitoParaLiberar: 'Liberação do portal tributário para consulta automatizada',
-  },
+  'herval-d-oeste-sc': BETHA_CDWEB_AUTH(
+    "Herval d'Oeste",
+    'https://e-gov.betha.com.br/cdweb/resource.faces?params=Vx0W3D5bz5EFa0cHIa63yA==',
+  ),
 
   // Timeout / indisponibilidade ou bloqueios verificados nos endpoints ativos
   'salvador-ba': {
@@ -259,20 +259,20 @@ const PORTAL_REASONS: Record<string, PortalReasonTemplate> = {
     requisitoParaLiberar: 'Resolução de reCAPTCHA em navegador ou integração via API SEFAZ',
   },
   'bauru-sp': {
-    motivoCategoria: 'Timeout / portal indisponível via servidor',
-    motivoCurto: 'Não chegou à aba de guias: conexão expirou no portal',
+    motivoCategoria: 'Bloqueio por CAPTCHA / reCAPTCHA',
+    motivoCurto: 'Sem login (HTTP 200); exige CAPTCHA de imagem',
     motivoDetalhado:
-      'Mesmo com a inscrição 31039007 (IdFisico 53093) importada, os portais de Bauru (www.bauru.sp.gov.br/financas/iptu/ e www2.bauru.sp.gov.br) recusaram ou expiraram a conexão direta a partir do servidor.',
-    portalReferencia: 'https://www.bauru.sp.gov.br/financas/iptu/',
-    requisitoParaLiberar: 'Estabilidade de acesso externo ou integração via API',
+      'A rota loginWeb.jsp?execobj=ServicosWebSite não exige senha e abre "carne seg via imob", mas exige CAPTCHA de imagem (i95captchaimg / i71captchaimg).',
+    portalReferencia: 'https://tributario.bauru.sp.gov.br/loginWeb.jsp?execobj=ServicosWebSite',
+    requisitoParaLiberar: 'Resolver CAPTCHA de imagem no navegador',
   },
   'ponta-grossa-pr': {
-    motivoCategoria: 'Exige login / Gov.br ou sessão autenticada',
-    motivoCurto: 'Elotech Oxy retornou HTTP 403 ("módulo Tributos não ativo") e servicos expirou',
+    motivoCategoria: 'Bloqueio de WAF / HTTP 403',
+    motivoCurto: 'API Elotech Oxy retornou HTTP 403 Forbidden',
     motivoDetalhado:
-      'Apesar de possuir as inscrições importadas, a instância pontagrossa.oxy.elotech.com.br retorna HTTP 403 ("O módulo Tributos não está ativo para o cliente pontagrossa") enquanto servicos.pontagrossa.pr.gov.br expira via servidor.',
+      'O HTML abre (HTTP 200), mas o endpoint /portal-contribuinte-api/api/debitos/consulta-debitos retorna HTTP 403 Forbidden.',
     portalReferencia: 'https://pontagrossa.oxy.elotech.com.br/portal-contribuinte/consulta-debitos',
-    requisitoParaLiberar: 'Ativação do módulo público Tributos ou conectividade a servicos.pontagrossa.pr.gov.br',
+    requisitoParaLiberar: 'Ativação do módulo público Elotech ou acesso em rede local',
   },
   'toledo-pr': {
     motivoCategoria: 'Bloqueio por CAPTCHA / reCAPTCHA',
@@ -283,58 +283,68 @@ const PORTAL_REASONS: Record<string, PortalReasonTemplate> = {
     requisitoParaLiberar: 'Token de reCAPTCHA no navegador ou sessão autenticada no Equiplano',
   },
   'rio-claro-sp': {
-    motivoCategoria: 'Bloqueio de WAF / HTTP 403',
-    motivoCurto: 'Não chegou à aba de guias: HTTP 403 e validação CAPTCHA no portal',
+    motivoCategoria: 'Portal sem módulo de guias online ativo',
+    motivoCurto: 'CONSIST GRP ativo (HTTP 200), mas exibe "Página em Construção"',
     motivoDetalhado:
-      'Mesmo com o cadastro 73461 importado, o portal de Rio Claro (rioclaro.sp.gov.br) retornou HTTP 403 com CAPTCHA e prefeitura.rioclaro.sp.gov.br falhou na conexão TLS.',
-    portalReferencia: 'https://rioclaro.sp.gov.br/',
-    requisitoParaLiberar: 'Acesso via navegador com CAPTCHA e liberação do portal municipal',
+      'O portal institucional bloqueia com HTTP 403, porém o endpoint direto CONSIST GRP de Rio Claro (grp.rioclaro.sp.gov.br/cgi-bin/nwwcgi/PLP/CIDADAO) responde HTTP 200 sem WAF — atualmente exibindo "Página em Construção".',
+    portalReferencia: 'https://grp.rioclaro.sp.gov.br/cgi-bin/nwwcgi/PLP/CIDADAO',
+    requisitoParaLiberar: 'Aguardar conclusão da manutenção do GRP ou consultar pelo Atende Fácil / rede local',
   },
   'sao-caetano-do-sul-sp': {
     motivoCategoria: 'Timeout / portal indisponível via servidor',
-    motivoCurto: 'Não chegou à aba de guias: portal inacessível via servidor',
+    motivoCurto: 'URL TBW oficial localizada, mas expira a partir de IP de nuvem',
     motivoDetalhado:
-      'Mesmo com o cadastro 03.005.0006 importado, o portal de São Caetano do Sul recusou a conexão automatizada.',
-    portalReferencia: 'portal.saocaetanodosul.sp.gov.br',
-    requisitoParaLiberar: 'Acesso direto via navegador ou API municipal',
+      'Mesmo com o cadastro 03.005.0006 importado, o emissor oficial TBW (webpref.saocaetanodosul.sp.gov.br/tbw/loginWeb.jsp?execobj=ServicosWebSite) não respondeu ao IP de servidor em nuvem.',
+    portalReferencia: 'https://webpref.saocaetanodosul.sp.gov.br/tbw/loginWeb.jsp?execobj=ServicosWebSite',
+    requisitoParaLiberar: 'Abertura direta pelo navegador em rede brasileira ou API municipal',
   },
   'varzea-grande-mt': {
     motivoCategoria: 'Timeout / portal indisponível via servidor',
-    motivoCurto: 'Não chegou à aba de guias: portal inacessível via servidor',
+    motivoCurto: 'Rota direta Ábaco DAM validada sem login; timeout em IP de nuvem',
     motivoDetalhado:
-      'Mesmo com os cadastros importados da planilha (24 imóveis em aberto), o endpoint tributário de Várzea Grande não respondeu ao servidor.',
-    portalReferencia: 'agili.varzeagrande.mt.gov.br',
-    requisitoParaLiberar: 'Verificar porta/URL pública do portal Ágili Várzea Grande',
+      'Rota pública direta do Ábaco Portal DAM de Várzea Grande (hwtportaldam?1), validada sem login em rede brasileira; o servidor em nuvem sofre timeout ao acessar.',
+    portalReferencia: 'https://vg.abaco.com.br/eagata/servlet/hwtportaldam?1',
+    requisitoParaLiberar: 'Abertura direta pelo navegador ou coletor em rede brasileira',
   },
 
-  // 25 portais verificados ao vivo a partir dos Nº Cadastro Prefeitura importados
-  'lucas-do-rio-verde-mt': BETHA_TIMEOUT(
+  // Betha CdWeb diretos + Capinzal marcado como portal desativado
+  'lucas-do-rio-verde-mt': BETHA_CDWEB_AUTH(
     'Lucas do Rio Verde',
-    'e-gov.betha.com.br/cdweb/resource.faces?params=H-q7s3flArKrOD2DH3bTnQ==',
+    'https://e-gov.betha.com.br/cdweb/resource.faces?params=H-q7s3flArKrOD2DH3bTnQ==',
   ),
-  'capinzal-sc': BETHA_TIMEOUT(
-    'Capinzal',
-    'e-gov.betha.com.br/cdweb/resource.faces?params=zF8ANHZyD2mPiu3_LW4Cpw==',
-  ),
-  'erval-velho-sc': BETHA_TIMEOUT(
-    'Erval Velho',
-    'e-gov.betha.com.br/cdweb/resource.faces?params=J8CtPCjJE1xp9Zu1B47x3g==',
-  ),
-  'quilombo-sc': BETHA_TIMEOUT(
-    'Quilombo',
-    'e-gov.betha.com.br/cdweb/resource.faces?params=FaNitdiF6pi0AmZRcWFxoA==',
-  ),
-  'ribeirao-das-neves-mg': BETHA_TIMEOUT(
-    'Ribeirão das Neves',
-    'e-gov.betha.com.br/cdweb/03114-522/main.faces',
-  ),
-  'nova-mutum-mt': {
+  'capinzal-sc': {
     motivoCategoria: 'Timeout / portal indisponível via servidor',
-    motivoCurto: 'Não chegou à aba de guias: portal Coplan inacessível via servidor',
+    motivoCurto: 'Portal desativado',
     motivoDetalhado:
-      'Mesmo com 303 imóveis cadastrados da planilha, o portal tributário oficial de Nova Mutum (gp.srv.br) não respondeu às requisições de rede a partir do servidor.',
-    portalReferencia: 'https://www.gp.srv.br/tributario/novamutum/portal_serv_capa?6',
-    requisitoParaLiberar: 'Conectividade de rede externa ao domínio gp.srv.br ou consulta via navegador',
+      'Portal tributário de Capinzal informado como desativado; rota legada Betha CdWeb mantida apenas para referência.',
+    portalReferencia:
+      'https://e-gov.betha.com.br/cdweb/resource.faces?params=zF8ANHZyD2mPiu3_LW4Cpw==',
+    requisitoParaLiberar: 'Confirmar novo portal junto à Prefeitura de Capinzal',
+  },
+  'erval-velho-sc': BETHA_CDWEB_AUTH(
+    'Erval Velho',
+    'https://e-gov.betha.com.br/cdweb/resource.faces?params=J8CtPCjJE1xp9Zu1B47x3g==',
+  ),
+  'quilombo-sc': BETHA_CDWEB_AUTH(
+    'Quilombo',
+    'https://e-gov.betha.com.br/cdweb/resource.faces?params=FaNitdiF6pi0AmZRcWFxoA==',
+  ),
+  'ribeirao-das-neves-mg': {
+    motivoCategoria: 'Timeout / portal indisponível via servidor',
+    motivoCurto: 'Betha CdWeb direto (sem login por inscrição); timeout em IP de nuvem',
+    motivoDetalhado:
+      'Rota direta de guia de IPTU de Ribeirão das Neves no Betha CdWeb (03114-578/contribuinte/rel_guiaiptu.faces), validada com inscrição em rede brasileira; o servidor em nuvem sofre timeout ao acessar.',
+    portalReferencia:
+      'https://e-gov.betha.com.br/cdweb/03114-578/contribuinte/rel_guiaiptu.faces',
+    requisitoParaLiberar: 'Abertura direta pelo navegador ou coletor em rede brasileira',
+  },
+  'nova-mutum-mt': {
+    motivoCategoria: 'Bloqueio por CAPTCHA / reCAPTCHA',
+    motivoCurto: 'URL corrigida (HTTP 200 — IPTU 2026); exige CAPTCHA de imagem Coplan',
+    motivoDetalhado:
+      'O link antigo (portal_serv_capa?6) falhava no redirecionamento 301. A rota oficial ativa (portal_serv_servico?7,61) responde HTTP 200 imediatamente com IPTU 2026, exigindo apenas CAPTCHA de imagem (vVALOR_IMAGEM) ou token da API oficial Coplan.',
+    portalReferencia: 'https://www.gp.srv.br/tributario/novamutum/portal_serv_servico?7,61',
+    requisitoParaLiberar: 'Token da API oficial Coplan ou resolução humana do CAPTCHA no navegador',
   },
   'francisco-beltrao-pr': {
     motivoCategoria: 'Bloqueio por CAPTCHA / reCAPTCHA',
@@ -345,20 +355,21 @@ const PORTAL_REASONS: Record<string, PortalReasonTemplate> = {
     requisitoParaLiberar: 'Resolução de reCAPTCHA ou sessão autenticada no portal Equiplano',
   },
   'dois-vizinhos-pr': {
-    motivoCategoria: 'Exige login / Gov.br ou sessão autenticada',
-    motivoCurto: 'Equiplano ativo (:7068) retornou HTTP 403 exigindo login',
+    motivoCategoria: 'Bloqueio por CAPTCHA / reCAPTCHA',
+    motivoCurto: 'Equiplano (:7068) público; exige reCAPTCHA na 2ª via',
     motivoDetalhado:
-      'Mesmo com 4 imóveis cadastrados, o módulo contribuinte Equiplano de Dois Vizinhos (porta 7068) respondeu com HTTP 403 exigindo autenticação do contribuinte para listar débitos.',
-    portalReferencia: 'https://doisvizinhospr.equiplano.com.br:7068/contribuinte/',
-    requisitoParaLiberar: 'Autenticação do contribuinte no portal Equiplano',
+      'Rota direta de 2ª via de IPTU no Equiplano de Dois Vizinhos (bundle contém reCAPTCHA, mesmo padrão de Toledo e Francisco Beltrão).',
+    portalReferencia:
+      'https://doisvizinhospr.equiplano.com.br:7068/contribuinte/#/stmIptu2Via/iptuSegundaVia',
+    requisitoParaLiberar: 'Resolver reCAPTCHA no navegador',
   },
   'embu-das-artes-sp': {
     motivoCategoria: 'Timeout / portal indisponível via servidor',
-    motivoCurto: 'Não chegou à aba de guias: portal expirou e direciona ao Poupatempo / Gov.br',
+    motivoCurto: 'Loop de redirecionamento no portal Obaratec',
     motivoDetalhado:
-      'Apesar de possuir inscrição importada, o portal de serviços tributários de Embu das Artes (cidadeembudasartes.sp.gov.br) expirou no servidor e encaminha emissões de 2ª via para sessão autenticada.',
-    portalReferencia: 'cidadeembudasartes.sp.gov.br (Poupatempo / Gov.br)',
-    requisitoParaLiberar: 'Acesso direto autenticado no portal cidadão / Poupatempo SP',
+      'A rota embudasartes.obaratec.com.br/ords/embu01/r/siarhv2/portal-web/ excedeu o limite de redirecionamentos (HTTP redirect loop) no servidor.',
+    portalReferencia: 'https://cidadeembudasartes.sp.gov.br/servicos/iptu/',
+    requisitoParaLiberar: 'Abrir pelo navegador (sessão/cookie) ou confirmar link direto',
   },
   'londrina-pr': {
     motivoCategoria: 'Timeout / portal indisponível via servidor',
@@ -410,19 +421,19 @@ const PORTAL_REASONS: Record<string, PortalReasonTemplate> = {
   },
   'carambei-pr': {
     motivoCategoria: 'Exige login / Gov.br ou sessão autenticada',
-    motivoCurto: 'Não chegou à aba de guias: IPM Atende.Net retornou HTTP 401 sem sessão',
+    motivoCurto: 'HTTP 401 sem sessão no IPM Atende.Net',
     motivoDetalhado:
-      'Apesar de possuir 35 inscrições importadas, a API de guias de IPTU de Carambeí no IPM Atende.Net retorna HTTP 401 (não autorizado) quando consultada sem sessão autenticada do contribuinte.',
-    portalReferencia: 'https://carambei.atende.net/autoatendimento/servicos/guias-de-iptu',
-    requisitoParaLiberar: 'Autenticação prévia do contribuinte no IPM Atende.Net',
+      'A rota detalhar/1 de Carambeí responde HTTP 200, mas o módulo de guias retorna HTTP 401 sem sessão autenticada do contribuinte.',
+    portalReferencia: 'https://carambei.atende.net/autoatendimento/servicos/guias-de-iptu/detalhar/1',
+    requisitoParaLiberar: 'Login no IPM Atende.Net',
   },
   'castro-pr': {
     motivoCategoria: 'Exige login / Gov.br ou sessão autenticada',
-    motivoCurto: 'Não chegou à aba de guias: IPM Atende.Net exige sessão autenticada',
+    motivoCurto: 'IPM Atende.Net (HTTP 200); exige login',
     motivoDetalhado:
-      'Apesar de possuir inscrição importada (1171001), o autoatendimento IPM Atende.Net de Castro exige login do contribuinte para emitir ou listar guias de IPTU.',
-    portalReferencia: 'https://castro.atende.net/autoatendimento/servicos/guias-de-iptu',
-    requisitoParaLiberar: 'Autenticação prévia do contribuinte no IPM Atende.Net',
+      'Rota direta detalhar/1 de guias de IPTU de Castro no IPM Atende.Net.',
+    portalReferencia: 'https://castro.atende.net/autoatendimento/servicos/guias-de-iptu/detalhar/1',
+    requisitoParaLiberar: 'Login no IPM Atende.Net',
   },
   'jundiai-sp': {
     motivoCategoria: 'Bloqueio por CAPTCHA / reCAPTCHA',
@@ -481,9 +492,9 @@ const PORTAL_REASONS: Record<string, PortalReasonTemplate> = {
     requisitoParaLiberar: 'Resolução do CAPTCHA de imagem no navegador ou API municipal',
   },
   'guaruja-do-sul-sc': CAPTCHA_IPM('Guarujá do Sul', 'guarujadosul.atende.net'),
-  'braco-do-norte-sc': BETHA_TIMEOUT(
+  'braco-do-norte-sc': BETHA_CDWEB_AUTH(
     'Braço do Norte',
-    'e-gov.betha.com.br/cdweb (bracodonorte.sc.gov.br)',
+    'https://e-gov.betha.com.br/cdweb/03114-578/contribuinte/rel_guiadiversas.faces',
   ),
 };
 

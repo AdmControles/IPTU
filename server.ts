@@ -42,6 +42,22 @@ import {
   emitirBoletoSorriso,
 } from './server/municipiosConectores.ts';
 import { analyzeMemorialGuiaDocument } from './server/memorialAiReader.ts';
+import {
+  ProviderConfigError,
+  ProviderUpstreamError,
+  buildBrazilCollectorQueue,
+  consultarViaApiOficial,
+  diagnoseCityBatch,
+  diagnoseCityPortal,
+  getAutomacaoCatalog,
+  getAutomacaoHistory,
+  getProvedoresOverview,
+  ingestBrazilCollectorResults,
+  registerHumanInterventionNote,
+  verifyCollectorAuthHeader,
+  verifyNonCaptchaFailoverBatch,
+  type CollectorQueueMode,
+} from './server/automacao/index.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -560,6 +576,202 @@ async function startServer() {
       const err = error as Error;
       res.status(502).json({
         error: err.message || 'Falha ao consultar o portal municipal.',
+      });
+    }
+  });
+
+  app.get('/api/automacao/catalogo', (_req, res) => {
+    res.json(getAutomacaoCatalog());
+  });
+
+  app.get('/api/automacao/historico', (req, res) => {
+    const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 50;
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(rawLimit, 200)) : 50;
+    const cityId =
+      typeof req.query.cityId === 'string' && /^[a-z0-9-]+$/.test(req.query.cityId)
+        ? req.query.cityId
+        : undefined;
+    res.json(getAutomacaoHistory(limit, cityId));
+  });
+
+  app.post('/api/automacao/diagnosticar', async (req, res) => {
+    const cityId = typeof req.body?.cityId === 'string' ? req.body.cityId.trim() : '';
+    if (!cityId || cityId.length > 64 || !/^[a-z0-9-]+$/.test(cityId)) {
+      res.status(400).json({ error: 'Informe um identificador de município válido.' });
+      return;
+    }
+
+    try {
+      const result = await diagnoseCityPortal(cityId);
+      res.json(result);
+    } catch (error) {
+      const err = error as Error & { statusCode?: number };
+      const status =
+        err.statusCode && err.statusCode >= 400 && err.statusCode < 500 ? err.statusCode : 502;
+      res.status(status).json({
+        error: err.message || 'Falha ao executar diagnóstico do portal municipal.',
+      });
+    }
+  });
+
+  app.post('/api/automacao/diagnosticar-lote', async (req, res) => {
+    const rawIds = Array.isArray(req.body?.cityIds) ? (req.body.cityIds as unknown[]) : [];
+    const cityIds = rawIds
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0 && item.length <= 64 && /^[a-z0-9-]+$/.test(item))
+      .slice(0, 10);
+
+    if (cityIds.length === 0) {
+      res.status(400).json({ error: 'Envie ao menos um cityId válido (máximo 10 por lote).' });
+      return;
+    }
+
+    try {
+      const results = await diagnoseCityBatch(cityIds);
+      res.json({ resultados: results });
+    } catch (error) {
+      const err = error as Error;
+      res.status(502).json({
+        error: err.message || 'Falha ao executar diagnóstico em lote.',
+      });
+    }
+  });
+
+  app.post('/api/automacao/intervencao', (req, res) => {
+    const cityId = typeof req.body?.cityId === 'string' ? req.body.cityId.trim() : '';
+    const nota = typeof req.body?.nota === 'string' ? req.body.nota : undefined;
+    if (!cityId || cityId.length > 64 || !/^[a-z0-9-]+$/.test(cityId)) {
+      res.status(400).json({ error: 'Informe um identificador de município válido.' });
+      return;
+    }
+
+    try {
+      const record = registerHumanInterventionNote(cityId, nota);
+      res.json({ record });
+    } catch (error) {
+      const err = error as Error & { statusCode?: number };
+      const status =
+        err.statusCode && err.statusCode >= 400 && err.statusCode < 500 ? err.statusCode : 500;
+      res.status(status).json({
+        error: err.message || 'Não foi possível registrar a verificação manual.',
+      });
+    }
+  });
+
+  app.get('/api/automacao/provedores', (_req, res) => {
+    res.json(getProvedoresOverview());
+  });
+
+  app.post('/api/automacao/consultar-api', async (req, res) => {
+    const cityId = typeof req.body?.cityId === 'string' ? req.body.cityId.trim() : '';
+    const identificador =
+      typeof req.body?.identificador === 'string' ? req.body.identificador.trim() : '';
+    const rawAno = req.body?.ano;
+    const rawParcela = req.body?.parcela;
+    const numeroNotificacao =
+      typeof req.body?.numeroNotificacao === 'string'
+        ? req.body.numeroNotificacao.trim().slice(0, 40)
+        : undefined;
+
+    if (!cityId || cityId.length > 64 || !/^[a-z0-9-]+$/.test(cityId)) {
+      res.status(400).json({ error: 'Informe um identificador de município válido.' });
+      return;
+    }
+    if (
+      !identificador ||
+      identificador.length > 40 ||
+      !/^[0-9A-Za-z.\-/\s]+$/.test(identificador)
+    ) {
+      res.status(400).json({
+        error: 'Informe uma Inscrição Imobiliária, SQL ou CPF/CNPJ válido.',
+      });
+      return;
+    }
+
+    const ano =
+      typeof rawAno === 'number' && Number.isInteger(rawAno) && rawAno >= 2000 && rawAno <= 2100
+        ? rawAno
+        : undefined;
+    const parcela =
+      typeof rawParcela === 'number' &&
+      Number.isInteger(rawParcela) &&
+      rawParcela >= 0 &&
+      rawParcela <= 99
+        ? rawParcela
+        : undefined;
+
+    try {
+      const result = await consultarViaApiOficial({
+        cityId,
+        identificador,
+        ano,
+        parcela,
+        numeroNotificacao: numeroNotificacao && /^[0-9A-Za-z.\-/]+$/.test(numeroNotificacao)
+          ? numeroNotificacao
+          : undefined,
+      });
+      res.json(result);
+    } catch (error) {
+      if (error instanceof ProviderConfigError) {
+        res.status(503).json({
+          code: 'CONFIGURACAO_PENDENTE',
+          providerId: error.providerId,
+          missingEnvVars: error.missingEnvVars,
+          docsUrl: error.docsUrl,
+          error: error.message,
+        });
+        return;
+      }
+      if (error instanceof ProviderUpstreamError) {
+        res.status(error.statusCode >= 400 && error.statusCode < 600 ? error.statusCode : 502).json({
+          providerId: error.providerId,
+          error: error.message,
+        });
+        return;
+      }
+      const err = error as Error;
+      res.status(502).json({
+        error: err.message || 'Falha ao consultar a API oficial do provedor.',
+      });
+    }
+  });
+
+  app.get('/api/automacao/coletor/fila', (req, res) => {
+    const rawMode = typeof req.query.mode === 'string' ? req.query.mode : 'fila-br';
+    const mode: CollectorQueueMode =
+      rawMode === 'prioritarias' || rawMode === 'captcha-cnpj' ? rawMode : 'fila-br';
+    const cityId = typeof req.query.cityId === 'string' ? req.query.cityId.trim() : undefined;
+    res.json(buildBrazilCollectorQueue(mode, cityId || undefined));
+  });
+
+  app.post('/api/automacao/coletor/resultado', (req, res) => {
+    const auth = verifyCollectorAuthHeader(
+      typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined,
+    );
+    if (!auth.ok) {
+      res.status(auth.status).json({ error: auth.error });
+      return;
+    }
+    const rawItems = req.body?.resultados;
+    if (!Array.isArray(rawItems)) {
+      res.status(400).json({
+        error: 'Envie um array válido em `resultados`.',
+      });
+      return;
+    }
+    const summary = ingestBrazilCollectorResults(rawItems);
+    res.json(summary);
+  });
+
+  app.post('/api/automacao/verificar-failover', async (_req, res) => {
+    try {
+      const summary = await verifyNonCaptchaFailoverBatch();
+      res.json(summary);
+    } catch (error) {
+      const err = error as Error;
+      res.status(502).json({
+        error: err.message || 'Falha ao verificar rotas alternativas (failover).',
       });
     }
   });

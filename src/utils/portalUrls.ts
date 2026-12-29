@@ -117,7 +117,40 @@ export function buildDirectPortalUrl(
       return 'https://iptu.campinas.sp.gov.br/boleto.php';
     }
     case 'bauru-sp': {
-      return 'https://www.bauru.sp.gov.br/financas/iptu/';
+      return 'https://tributario.bauru.sp.gov.br/loginWeb.jsp?execobj=ServicosWebSite';
+    }
+    case 'braco-do-norte-sc': {
+      return 'https://e-gov.betha.com.br/cdweb/03114-578/contribuinte/rel_guiadiversas.faces';
+    }
+    case 'carambei-pr': {
+      return 'https://carambei.atende.net/autoatendimento/servicos/guias-de-iptu/detalhar/1';
+    }
+    case 'castro-pr': {
+      return 'https://castro.atende.net/autoatendimento/servicos/guias-de-iptu/detalhar/1';
+    }
+    case 'caxias-do-sul-rs': {
+      return 'https://caxias.rs.gov.br/servicos/receita/iptu/boletos';
+    }
+    case 'embu-das-artes-sp': {
+      return 'https://embudasartes.obaratec.com.br/ords/embu01/r/siarhv2/portal-web/';
+    }
+    case 'marau-rs': {
+      return 'https://marau.msgestaopublica.app.br/portalservicos/carne?menu=5';
+    }
+    case 'porto-alegre-rs': {
+      return 'https://guiaiptu.portoalegre.rs.gov.br/';
+    }
+    case 'ribeirao-das-neves-mg': {
+      return 'https://e-gov.betha.com.br/cdweb/03114-578/contribuinte/rel_guiaiptu.faces';
+    }
+    case 'uberlandia-mg': {
+      return 'https://segundavia.uberlandia.mg.gov.br/iptu';
+    }
+    case 'varzea-grande-mt': {
+      return 'https://vg.abaco.com.br/eagata/servlet/hwtportaldam?1';
+    }
+    case 'itabuna-ba': {
+      return 'https://gpi07.cloud.el.com.br/ServerExec/acessoBase/?idPortal=fcfe02ce-6ae8-4278-8dae-9e220e91532b&idFunc=fdac3fee-18d1-4d43-816b-e2792e692b45';
     }
     case 'benevides-pa': {
       return 'https://benevides.desenvolvecidade.com.br/iptu';
@@ -126,7 +159,7 @@ export function buildDirectPortalUrl(
       return 'https://franciscobeltraopr.equiplano.com.br:7035/contribuinte/#/stmIptu2Via/iptuSegundaVia';
     }
     case 'dois-vizinhos-pr': {
-      return 'https://doisvizinhospr.equiplano.com.br:7068/contribuinte/';
+      return 'https://doisvizinhospr.equiplano.com.br:7068/contribuinte/#/stmIptu2Via/iptuSegundaVia';
     }
     case 'itajai-sc': {
       return 'https://iptu.itajai.sc.gov.br/';
