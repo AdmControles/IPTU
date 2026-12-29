@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppSidebar, type NavTabId } from './components/AppSidebar.tsx';
 import { AppTopBar } from './components/AppTopBar.tsx';
 import type { BoletoEmissaoResult } from './components/BoletosChecklistSection.tsx';
@@ -6,27 +6,40 @@ import { ConsultasTabView } from './components/ConsultasTabView.tsx';
 import { DownloadTabView } from './components/DownloadTabView.tsx';
 import { FloripaWorkspaceView } from './components/FloripaWorkspaceView.tsx';
 import { MapaTabView } from './components/MapaTabView.tsx';
-import { MemorialAiTabView } from './components/MemorialAiTabView.tsx';
 import {
   MunicipiosPanel,
   OwnershipSegmentedFilter,
+  TaxTypeMultiFilter,
   matchesCityOwnership,
   resolveCityDisplayMetrics,
   type CitySummaryInfo,
   type OwnershipSummaryBucket,
 } from './components/MunicipiosPanel.tsx';
+import { NovasGuiasPopup } from './components/NovasGuiasPopup.tsx';
 import { PortalMunicipioWorkspaceView } from './components/PortalMunicipioWorkspaceView.tsx';
+import { VencimentosTabView } from './components/VencimentosTabView.tsx';
 import { ALL_TITULARES, CITIES } from './data/cities.ts';
+import {
+  detectNovasGuias,
+  extractCurrentCityKeys,
+  loadGuiasSnapshot,
+  mergeSnapshots,
+  saveGuiasSnapshot,
+  type NovasGuiasAlertData,
+} from './utils/novasGuiasTracker.ts';
 import type {
   ConsultaGuiaResponse,
   ConsultaMunicipioResponse,
 } from './types/tributos.ts';
 import {
+  classifyTaxType,
   computeDueCountdown,
   formatBRL,
   isBrfCnpjOrName,
+  matchesTaxTypes,
   resolveUnmaskedContribuinte,
   type OwnershipFilter,
+  type TaxTypeId,
 } from './utils/formatters.ts';
 import {
   getInitialThemeId,
@@ -39,10 +52,10 @@ const DEFAULT_INSCRICAO = '51.67.067.0627.001.047';
 
 const TAB_LABELS: Record<NavTabId, string> = {
   workspace: 'Pagamento de Guias',
+  vencimentos: 'Vencimentos',
   mapa: 'Mapa',
   consultas: 'Consultas',
   download: 'Download',
-  'leitura-ia': 'Leitura IA (PDF)',
   metricas: 'Métricas',
 };
 
@@ -56,6 +69,7 @@ export default function App() {
   const [globalSearch, setGlobalSearch] = useState('');
   const [cityFilter, setCityFilter] = useState('');
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('TODOS');
+  const [selectedTaxTypes, setSelectedTaxTypes] = useState<TaxTypeId[]>([]);
   const [selectedCityId, setSelectedCityId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -75,6 +89,8 @@ export default function App() {
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [hasConsultedOnce, setHasConsultedOnce] = useState(false);
+  const [novasGuiasAlert, setNovasGuiasAlert] = useState<NovasGuiasAlertData | null>(null);
+  const prevAnyLoadingRef = useRef(false);
 
   const handleStoreSharedBoleto = useCallback(
     (shareKey: string, result: BoletoEmissaoResult) => {
@@ -302,6 +318,98 @@ export default function App() {
     );
   }, [consultarMunicipio, getUniqueCadastros]);
 
+  const taxTypeCounts = useMemo((): Record<TaxTypeId, number> => {
+    const counts: Record<TaxTypeId, number> = {
+      IPTU: 0,
+      LIXO: 0,
+      ISS: 0,
+      PARCELAMENTO: 0,
+      OUTRAS: 0,
+    };
+
+    const matchesActiveOwnership = (isBrf: boolean): boolean => {
+      if (ownershipFilter === 'TODOS') return true;
+      return ownershipFilter === 'PROPRIO' ? isBrf : !isBrf;
+    };
+
+    if (data) {
+      const floripaCity = CITIES.find((c) => c.id === 'florianopolis');
+      const resolvedFloripa = resolveUnmaskedContribuinte({
+        rawName: data.imovel.nomeContribuinte,
+        rawDoc: data.imovel.cpfCnpjContribuinte,
+        cityTitulares: floripaCity?.titulares,
+        allTitulares: ALL_TITULARES,
+      });
+      const isBrf = isBrfCnpjOrName(
+        resolvedFloripa.documento || data.imovel.cpfCnpjContribuinte,
+        resolvedFloripa.nome || data.imovel.nomeContribuinte,
+      );
+      if (matchesActiveOwnership(isBrf)) {
+        if (data.guiaIptu && (data.guiaIptu.valorFinal ?? 0) > 0) {
+          const type = classifyTaxType(
+            data.guiaIptu.descricaoCredito || data.guiaIptu.abreviatura || 'IPTU',
+            'IPTU',
+          );
+          counts[type] += 1;
+        }
+        if (data.guiaTcrs && (data.guiaTcrs.valorFinal ?? 0) > 0) {
+          const type = classifyTaxType(
+            data.guiaTcrs.descricaoCredito || data.guiaTcrs.abreviatura || 'TCRS',
+            'Taxas',
+          );
+          counts[type] += 1;
+        }
+      }
+    }
+
+    for (const [cityId, res] of Object.entries(liveMunicipios)) {
+      if (!res) continue;
+      const city = CITIES.find((c) => c.id === cityId);
+      const isParcial = res.status === 'BLOQUEIO_EMISSAO' && res.valorDevidoTotal > 0;
+      const fallbackValor =
+        res.valorAPagar > 0 ? res.valorAPagar : isParcial ? res.valorDevidoTotal : 0;
+
+      if (res.guias.length === 0) {
+        if (fallbackValor > 0) {
+          const fallbackResolved = resolveUnmaskedContribuinte({
+            rawName: res.contribuinte,
+            rawDoc: city?.titulares[0]?.documento,
+            cityTitulares: city?.titulares,
+            allTitulares: ALL_TITULARES,
+          });
+          const isBrf = isBrfCnpjOrName(
+            fallbackResolved.documento || city?.titulares[0]?.documento,
+            fallbackResolved.nome || res.contribuinte,
+          );
+          if (matchesActiveOwnership(isBrf)) {
+            counts.OUTRAS += Math.max(1, res.qtdGuias);
+          }
+        }
+        continue;
+      }
+
+      for (const g of res.guias) {
+        const gValor = g.valor > 0 ? g.valor : (g.valorLancado ?? 0);
+        if (gValor <= 0) continue;
+        const resolved = resolveUnmaskedContribuinte({
+          rawName: g.contribuinte || res.contribuinte,
+          rawDoc: g.cpfCnpj,
+          cityTitulares: city?.titulares,
+          allTitulares: ALL_TITULARES,
+        });
+        const isBrf = isBrfCnpjOrName(
+          resolved.documento || g.cpfCnpj,
+          resolved.nome || g.contribuinte || res.contribuinte,
+        );
+        if (!matchesActiveOwnership(isBrf)) continue;
+        const type = classifyTaxType(g.tributo, g.categoria);
+        counts[type] += 1;
+      }
+    }
+
+    return counts;
+  }, [data, liveMunicipios, ownershipFilter]);
+
   const citySummaries = useMemo((): Record<string, CitySummaryInfo> => {
     const emptyBucket = (): OwnershipSummaryBucket => ({
       hasMatch: false,
@@ -313,13 +421,40 @@ export default function App() {
     });
 
     const map: Record<string, CitySummaryInfo> = {};
+    const hasTaxFilter = selectedTaxTypes.length > 0;
 
     if (data) {
       const floripaCity = CITIES.find((c) => c.id === 'florianopolis');
-      const floripaGuias = [data.guiaIptu, data.guiaTcrs].filter(
-        (g): g is NonNullable<typeof g> => Boolean(g),
+      const allFloripaGuias = [
+        data.guiaIptu
+          ? {
+              item: data.guiaIptu,
+              taxType: classifyTaxType(
+                data.guiaIptu.descricaoCredito || data.guiaIptu.abreviatura || 'IPTU',
+                'IPTU',
+              ),
+            }
+          : null,
+        data.guiaTcrs
+          ? {
+              item: data.guiaTcrs,
+              taxType: classifyTaxType(
+                data.guiaTcrs.descricaoCredito || data.guiaTcrs.abreviatura || 'TCRS',
+                'Taxas',
+              ),
+            }
+          : null,
+      ].filter((g): g is NonNullable<typeof g> => Boolean(g));
+
+      const floripaGuias = allFloripaGuias.filter((g) =>
+        matchesTaxTypes(g.taxType, selectedTaxTypes),
       );
       const qtdGuias = floripaGuias.length;
+      const filteredValorTotal = hasTaxFilter
+        ? Math.round(
+            floripaGuias.reduce((acc, g) => acc + Math.max(0, g.item.valorFinal ?? 0), 0) * 100,
+          ) / 100
+        : data.valorTotal;
       const resolvedFloripa = resolveUnmaskedContribuinte({
         rawName: data.imovel.nomeContribuinte,
         rawDoc: data.imovel.cpfCnpjContribuinte,
@@ -331,16 +466,16 @@ export default function App() {
         resolvedFloripa.nome || data.imovel.nomeContribuinte,
       );
       const overdueCount = floripaGuias.filter((g) => {
-        if (g.statusVencimento === 'VENCIDO') return true;
-        const countdown = computeDueCountdown([g.dataVencimento]);
+        if (g.item.statusVencimento === 'VENCIDO') return true;
+        const countdown = computeDueCountdown([g.item.dataVencimento]);
         return countdown !== null && countdown.diffDays < 0;
       }).length;
       const hasOverdue = overdueCount > 0;
       const titularName = resolvedFloripa.nome || data.imovel.nomeContribuinte || null;
 
       const bucket: OwnershipSummaryBucket = {
-        hasMatch: data.valorTotal > 0 && qtdGuias > 0,
-        valorTotal: data.valorTotal,
+        hasMatch: filteredValorTotal > 0 && qtdGuias > 0,
+        valorTotal: filteredValorTotal,
         qtdGuias,
         titular: titularName,
         hasOverdue,
@@ -348,13 +483,14 @@ export default function App() {
       };
 
       map.florianopolis = {
-        valorTotal: data.valorTotal,
+        valorTotal: filteredValorTotal,
         qtdGuias,
         titular: titularName,
         hasOverdue,
         overdueCount,
         proprio: isBrf ? bucket : emptyBucket(),
         locado: isBrf ? emptyBucket() : bucket,
+        taxTypes: Array.from(new Set(allFloripaGuias.map((g) => g.taxType))),
       };
     }
 
@@ -362,16 +498,24 @@ export default function App() {
       if (!res) continue;
       const city = CITIES.find((c) => c.id === cityId);
       const isParcial = res.status === 'BLOQUEIO_EMISSAO' && res.valorDevidoTotal > 0;
-      const effectiveValor =
+      const rawEffectiveValor =
         res.valorAPagar > 0 ? res.valorAPagar : isParcial ? res.valorDevidoTotal : 0;
-      const effectiveQtd =
-        effectiveValor > 0 ? Math.max(res.qtdGuias, res.guias.length) : 0;
+      const rawEffectiveQtd =
+        rawEffectiveValor > 0 ? Math.max(res.qtdGuias, res.guias.length) : 0;
 
       const proprio = emptyBucket();
       const locado = emptyBucket();
       let totalOverdueCount = 0;
+      let filteredValorSum = 0;
+      let filteredQtdSum = 0;
+      const cityTaxTypes = new Set<TaxTypeId>();
 
       for (const g of res.guias) {
+        const gValor = g.valor > 0 ? g.valor : (g.valorLancado ?? 0);
+        const taxType = classifyTaxType(g.tributo, g.categoria);
+        if (gValor > 0) cityTaxTypes.add(taxType);
+        if (!matchesTaxTypes(taxType, selectedTaxTypes)) continue;
+
         const resolved = resolveUnmaskedContribuinte({
           rawName: g.contribuinte || res.contribuinte,
           rawDoc: g.cpfCnpj,
@@ -391,7 +535,9 @@ export default function App() {
           (g.valorJuros ?? 0) > 0;
         if (isOverdue) totalOverdueCount += 1;
 
-        const gValor = g.valor > 0 ? g.valor : (g.valorLancado ?? 0);
+        filteredValorSum += gValor;
+        filteredQtdSum += 1;
+
         const target = isBrf ? proprio : locado;
         target.hasMatch = true;
         target.qtdGuias += 1;
@@ -405,24 +551,40 @@ export default function App() {
         }
       }
 
-      if (effectiveValor > 0) {
-        if (res.guias.length === 0) {
-          const fallbackResolved = resolveUnmaskedContribuinte({
-            rawName: res.contribuinte,
-            rawDoc: city?.titulares[0]?.documento,
-            cityTitulares: city?.titulares,
-            allTitulares: ALL_TITULARES,
-          });
-          const isBrf = isBrfCnpjOrName(
-            fallbackResolved.documento || city?.titulares[0]?.documento,
-            fallbackResolved.nome || res.contribuinte,
-          );
-          const target = isBrf ? proprio : locado;
-          target.hasMatch = true;
-          target.valorTotal = effectiveValor;
-          target.qtdGuias = effectiveQtd;
-          target.titular = fallbackResolved.nome || res.contribuinte || null;
-        } else if (proprio.hasMatch && !locado.hasMatch) {
+      let effectiveValor = rawEffectiveValor;
+      let effectiveQtd = rawEffectiveQtd;
+
+      if (res.guias.length === 0) {
+        if (rawEffectiveValor > 0) {
+          cityTaxTypes.add('OUTRAS');
+          if (matchesTaxTypes('OUTRAS', selectedTaxTypes)) {
+            const fallbackResolved = resolveUnmaskedContribuinte({
+              rawName: res.contribuinte,
+              rawDoc: city?.titulares[0]?.documento,
+              cityTitulares: city?.titulares,
+              allTitulares: ALL_TITULARES,
+            });
+            const isBrf = isBrfCnpjOrName(
+              fallbackResolved.documento || city?.titulares[0]?.documento,
+              fallbackResolved.nome || res.contribuinte,
+            );
+            const target = isBrf ? proprio : locado;
+            target.hasMatch = true;
+            target.valorTotal = rawEffectiveValor;
+            target.qtdGuias = rawEffectiveQtd;
+            target.titular = fallbackResolved.nome || res.contribuinte || null;
+          } else {
+            effectiveValor = 0;
+            effectiveQtd = 0;
+          }
+        }
+      } else if (hasTaxFilter) {
+        effectiveValor = Math.round(filteredValorSum * 100) / 100;
+        effectiveQtd = filteredQtdSum;
+        proprio.valorTotal = Math.round(proprio.valorTotal * 100) / 100;
+        locado.valorTotal = Math.round(locado.valorTotal * 100) / 100;
+      } else if (effectiveValor > 0) {
+        if (proprio.hasMatch && !locado.hasMatch) {
           proprio.valorTotal = effectiveValor;
           proprio.qtdGuias = effectiveQtd;
         } else if (locado.hasMatch && !proprio.hasMatch) {
@@ -440,11 +602,12 @@ export default function App() {
         overdueCount: totalOverdueCount,
         proprio,
         locado,
+        taxTypes: Array.from(cityTaxTypes),
       };
     }
 
     return map;
-  }, [data, liveMunicipios]);
+  }, [data, liveMunicipios, selectedTaxTypes]);
 
   const openGuideCities = useMemo(() => {
     return CITIES.filter((city) => {
@@ -463,11 +626,66 @@ export default function App() {
     loading || Object.values(liveMunicipioLoading).some(Boolean);
 
   useEffect(() => {
-    if ((activeTab !== 'workspace' && activeTab !== 'download') || !selectedCityId) return;
+    const wasLoading = prevAnyLoadingRef.current;
+    prevAnyLoadingRef.current = anyOpenGuidesLoading;
+
+    if (!wasLoading || anyOpenGuidesLoading) return;
+
+    const currentKeysByCity = extractCurrentCityKeys(data, liveMunicipios);
+    const loadedCities = Object.keys(currentKeysByCity);
+    if (loadedCities.length === 0) return;
+
+    const previousSnapshot = loadGuiasSnapshot();
+    if (!previousSnapshot) {
+      saveGuiasSnapshot(currentKeysByCity);
+      const totalGuias = Object.values(currentKeysByCity).reduce(
+        (acc, list) => acc + list.length,
+        0,
+      );
+      const cidadesComGuia = Object.values(currentKeysByCity).filter(
+        (list) => list.length > 0,
+      ).length;
+      if (hasConsultedOnce) {
+        setToastMessage(
+          `Referência salva (${totalGuias} guias em ${cidadesComGuia} cidades). Avisaremos quando entrar nova guia.`,
+        );
+      }
+      return;
+    }
+
+    const alert = detectNovasGuias(previousSnapshot, currentKeysByCity, (cityId) => {
+      const city = CITIES.find((c) => c.id === cityId);
+      return city ? `${city.nome}/${city.uf}` : cityId;
+    });
+
+    if (alert) {
+      setNovasGuiasAlert(alert);
+    } else {
+      saveGuiasSnapshot(mergeSnapshots(previousSnapshot, currentKeysByCity));
+    }
+  }, [anyOpenGuidesLoading, data, liveMunicipios, hasConsultedOnce]);
+
+  function acknowledgeNovasGuias() {
+    if (novasGuiasAlert) {
+      const previousSnapshot = loadGuiasSnapshot();
+      saveGuiasSnapshot(mergeSnapshots(previousSnapshot, novasGuiasAlert.pendingKeysByCity));
+    }
+    setNovasGuiasAlert(null);
+  }
+
+  useEffect(() => {
+    if (
+      (activeTab !== 'workspace' &&
+        activeTab !== 'download' &&
+        activeTab !== 'vencimentos') ||
+      !selectedCityId
+    )
+      return;
     const isVisible = filteredOpenGuideCities.some((c) => c.id === selectedCityId);
     if (isVisible) return;
     const isStillOpenButFilteredOut =
-      ownershipFilter !== 'TODOS' && openGuideCities.some((c) => c.id === selectedCityId);
+      (ownershipFilter !== 'TODOS' || selectedTaxTypes.length > 0) &&
+      openGuideCities.some((c) => c.id === selectedCityId);
     if (isStillOpenButFilteredOut) {
       setSelectedCityId(null);
       return;
@@ -485,12 +703,13 @@ export default function App() {
     filteredOpenGuideCities,
     openGuideCities,
     ownershipFilter,
+    selectedTaxTypes,
     loading,
     liveMunicipioLoading,
   ]);
 
   function handleSelectCity(cityId: string) {
-    if (activeTab === 'download') {
+    if (activeTab === 'download' || activeTab === 'vencimentos') {
       setSelectedCityId((prev) => (prev === cityId ? null : cityId));
       return;
     }
@@ -502,10 +721,10 @@ export default function App() {
     setActiveTab(tab);
     if (
       tab !== 'workspace' &&
+      tab !== 'vencimentos' &&
       tab !== 'consultas' &&
       tab !== 'mapa' &&
-      tab !== 'download' &&
-      tab !== 'leitura-ia'
+      tab !== 'download'
     ) {
       setToastMessage(`${TAB_LABELS[tab]} selecionado. Esta aba será configurada na próxima etapa.`);
     }
@@ -518,10 +737,12 @@ export default function App() {
   }
 
   const sidebarCities =
-    activeTab === 'workspace' || activeTab === 'download' ? openGuideCities : CITIES;
+    activeTab === 'workspace' || activeTab === 'download' || activeTab === 'vencimentos'
+      ? openGuideCities
+      : CITIES;
   const selectedCity = selectedCityId ? CITIES.find((c) => c.id === selectedCityId) ?? null : null;
   const hasCityPanel =
-    activeTab === 'workspace' || activeTab === 'download';
+    activeTab === 'workspace' || activeTab === 'download' || activeTab === 'vencimentos';
   const selectedCityLabel =
     hasCityPanel && selectedCity ? `${selectedCity.nome}/${selectedCity.uf}` : null;
 
@@ -533,6 +754,7 @@ export default function App() {
         onSelectTab={handleSelectTab}
         collapsed={navCollapsed}
         onToggleCollapse={() => setNavCollapsed((prev) => !prev)}
+        onExpand={() => setNavCollapsed(false)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -565,8 +787,12 @@ export default function App() {
               onFilterChange={setCityFilter}
               ownershipFilter={ownershipFilter}
               onOwnershipFilterChange={setOwnershipFilter}
+              selectedTaxTypes={selectedTaxTypes}
+              onSelectedTaxTypesChange={setSelectedTaxTypes}
+              taxTypeCounts={taxTypeCounts}
               collapsed={panelCollapsed}
               onToggleCollapse={() => setPanelCollapsed((prev) => !prev)}
+              onExpand={() => setPanelCollapsed(false)}
               citySummaries={citySummaries}
               loadingCity={loading}
               loadingCities={liveMunicipioLoading}
@@ -578,7 +804,27 @@ export default function App() {
           {/* Conteúdo principal */}
           <main className="portal-canvas @container relative min-h-0 min-w-0 flex-1 overflow-hidden">
             <div key={activeTab} className="animate-view-enter h-full min-h-0">
-              {activeTab === 'mapa' ? (
+              {activeTab === 'vencimentos' ? (
+                <VencimentosTabView
+                  cities={CITIES}
+                  floripaData={data}
+                  liveMunicipios={liveMunicipios}
+                  ownershipFilter={ownershipFilter}
+                  selectedTaxTypes={selectedTaxTypes}
+                  selectedCityId={selectedCityId}
+                  loading={anyOpenGuidesLoading}
+                  hasConsultedOnce={hasConsultedOnce}
+                  onToggleCity={(cityId) =>
+                    setSelectedCityId((prev) => (prev === cityId ? null : cityId))
+                  }
+                  onClearCity={() => setSelectedCityId(null)}
+                  onOpenCityInPagamento={(cityId) => {
+                    setActiveTab('workspace');
+                    setSelectedCityId(cityId);
+                  }}
+                  onConsultar={handlePrimaryAction}
+                />
+              ) : activeTab === 'mapa' ? (
                 <MapaTabView
                   cities={CITIES}
                   floripaData={data}
@@ -631,11 +877,6 @@ export default function App() {
                   sharedEmittedByShareKey={sharedEmittedBoletos}
                   onEmittedShare={handleStoreSharedBoleto}
                   onRefresh={handlePrimaryAction}
-                />
-              ) : activeTab === 'leitura-ia' ? (
-                <MemorialAiTabView
-                  globalSearch={globalSearch}
-                  sharedEmittedByShareKey={sharedEmittedBoletos}
                 />
               ) : activeTab !== 'workspace' ? (
                 <div className="grid h-full place-items-center p-6">
@@ -744,7 +985,7 @@ export default function App() {
                           ? 'Consultando os portais municipais para carregar as guias disponíveis para pagamento.'
                           : openGuideCities.length === 0
                             ? 'Nenhuma cidade com guias disponíveis foi encontrada na consulta.'
-                            : 'Clique em uma cidade no Menu 2 ao lado para visualizar o Resumo, as Guias, a Leitura da Guia e as Evidências.'}
+                            : 'Clique em uma cidade no Menu 2 ao lado para visualizar o Resumo, as Guias e a Leitura da Guia.'}
                     </p>
                     {!hasConsultedOnce && !anyOpenGuidesLoading && openGuideCities.length === 0 && (
                       <div className="pt-1">
@@ -778,20 +1019,27 @@ export default function App() {
                       </p>
                     </div>
 
-                    {openGuideCities.length > 0 && (
-                      <OwnershipSegmentedFilter
-                        value={ownershipFilter}
-                        onChange={setOwnershipFilter}
-                        counts={{
-                          todos: openGuideCities.length,
-                          proprio: openGuideCities.filter((c) =>
-                            matchesCityOwnership(c, citySummaries[c.id], 'PROPRIO'),
-                          ).length,
-                          locado: openGuideCities.filter((c) =>
-                            matchesCityOwnership(c, citySummaries[c.id], 'LOCADO'),
-                          ).length,
-                        }}
-                      />
+                    {(openGuideCities.length > 0 || Object.values(taxTypeCounts).some((n) => n > 0)) && (
+                      <div className="space-y-2.5">
+                        <OwnershipSegmentedFilter
+                          value={ownershipFilter}
+                          onChange={setOwnershipFilter}
+                          counts={{
+                            todos: openGuideCities.length,
+                            proprio: openGuideCities.filter((c) =>
+                              matchesCityOwnership(c, citySummaries[c.id], 'PROPRIO'),
+                            ).length,
+                            locado: openGuideCities.filter((c) =>
+                              matchesCityOwnership(c, citySummaries[c.id], 'LOCADO'),
+                            ).length,
+                          }}
+                        />
+                        <TaxTypeMultiFilter
+                          selected={selectedTaxTypes}
+                          onChange={setSelectedTaxTypes}
+                          counts={taxTypeCounts}
+                        />
+                      </div>
                     )}
 
                     {filteredOpenGuideCities.length === 0 ? (
@@ -801,11 +1049,13 @@ export default function App() {
                             ? 'Clique em Consultar para carregar as guias nos portais.'
                             : anyOpenGuidesLoading && openGuideCities.length === 0
                               ? 'Verificando guias nos portais...'
-                              : ownershipFilter === 'PROPRIO'
-                                ? 'Nenhuma cidade própria (CNPJ BRF) encontrada.'
-                                : ownershipFilter === 'LOCADO'
-                                  ? 'Nenhuma cidade locada (outros CNPJs) encontrada.'
-                                  : 'Nenhuma cidade encontrada no momento.'}
+                              : selectedTaxTypes.length > 0
+                                ? 'Nenhuma cidade possui guias para os tipos selecionados.'
+                                : ownershipFilter === 'PROPRIO'
+                                  ? 'Nenhuma cidade própria (CNPJ BRF) encontrada.'
+                                  : ownershipFilter === 'LOCADO'
+                                    ? 'Nenhuma cidade locada (outros CNPJs) encontrada.'
+                                    : 'Nenhuma cidade encontrada no momento.'}
                         </p>
                         {!hasConsultedOnce && !anyOpenGuidesLoading && openGuideCities.length === 0 && (
                           <button
@@ -893,6 +1143,22 @@ export default function App() {
           </main>
         </div>
       </div>
+
+      <NovasGuiasPopup
+        alert={novasGuiasAlert}
+        onAcknowledge={acknowledgeNovasGuias}
+        onOpenCity={(cityId) => {
+          acknowledgeNovasGuias();
+          setActiveTab('workspace');
+          setSelectedCityId(cityId);
+        }}
+        onOpenPagamento={() => {
+          const firstCityId = novasGuiasAlert?.cidades[0]?.cityId ?? null;
+          acknowledgeNovasGuias();
+          setActiveTab('workspace');
+          if (firstCityId) setSelectedCityId(firstCityId);
+        }}
+      />
 
       {toastMessage && (
         <div

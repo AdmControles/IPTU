@@ -1,20 +1,11 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
-  CalendarCheck2,
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
   ExternalLink,
-  FileText,
-  ShieldCheck,
 } from 'lucide-react';
-import {
-  buildContestacaoComEvidenciaText,
-  downloadDossieHtml,
-  type EvidenciaContestacaoItem,
-} from '../utils/evidenciaDossie.ts';
+import { type EvidenciaContestacaoItem } from '../utils/evidenciaDossie.ts';
 import {
   type DisponibilizacaoOcorrenciaItem,
   type DisponibilizacaoResumo,
@@ -53,7 +44,6 @@ export interface GuiaResumoCardProps {
   sistemaOrigem?: string | null;
   portalUrl?: string | null;
   disponibilizacao?: DisponibilizacaoResumo | null;
-  onOpenEvidenciaTab?: () => void;
   embedded?: boolean;
 }
 
@@ -87,12 +77,9 @@ export function GuiaResumoCard({
   sistemaOrigem,
   portalUrl,
   disponibilizacao,
-  onOpenEvidenciaTab,
   embedded = false,
 }: GuiaResumoCardProps) {
   const [copiedTotal, setCopiedTotal] = useState(false);
-  const [copiedContestacaoId, setCopiedContestacaoId] = useState<string | null>(null);
-  const [contestacaoOpen, setContestacaoOpen] = useState(false);
   const [selectedEvidencia, setSelectedEvidencia] =
     useState<EvidenciaContestacaoItem | null>(null);
 
@@ -159,20 +146,6 @@ export function GuiaResumoCard({
       // Clipboard blocked in restricted frames
     }
   }
-
-  async function handleCopyContestacao(id: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedContestacaoId(id);
-      window.setTimeout(
-        () => setCopiedContestacaoId((prev) => (prev === id ? null : prev)),
-        2000,
-      );
-    } catch {
-      // Clipboard blocked in restricted frames
-    }
-  }
-
   const hasAtraso = valorEncargos > 0;
   const economiaOuDesconto = hasAtraso ? valorEncargos : valorDesconto;
 
@@ -182,12 +155,6 @@ export function GuiaResumoCard({
       : dueCountdown?.tone === 'warning'
         ? 'text-[var(--orange)]'
         : 'text-[var(--text-primary)]';
-
-  const allProofText = disponibilizacao?.itens.length
-    ? disponibilizacao.itens
-        .map((oc) => buildContestacaoComEvidenciaText(toEvidenciaItem(oc)))
-        .join('\n\n========================================\n\n')
-    : '';
 
   return (
     <>
@@ -382,37 +349,8 @@ export function GuiaResumoCard({
           </div>
         </div>
 
-        {/* Rodapé cadastral + ações */}
-        <div className="flex flex-col justify-between gap-4 border-t border-[var(--border-subtle)] bg-[var(--surface-subtle-alt)] px-4 py-4 @md:px-6 @xl:flex-row @xl:items-end">
-          <div className="min-w-0 space-y-1 text-[12px] leading-relaxed text-[var(--text-muted)] break-words">
-            {endereco && (
-              <p className="font-medium text-[var(--text-primary)] break-words">{endereco}</p>
-            )}
-            <p className="break-words">
-              {cadastroLabel}:{' '}
-              <span className="font-mono tabular-nums text-[var(--text-primary)]">
-                {cadastroValor}
-              </span>
-              {cib ? (
-                <>
-                  <span aria-hidden="true" className="mx-1.5 opacity-60">
-                    ·
-                  </span>
-                  CIB: <span className="font-mono text-[var(--text-primary)]">{cib}</span>
-                </>
-              ) : null}
-            </p>
-            {responsavelValor && (
-              <p className="break-words">
-                {responsavelLabel}:{' '}
-                <span className="font-semibold text-[var(--text-primary)]">
-                  {responsavelValor}
-                </span>
-              </p>
-            )}
-            {sistemaOrigem && <p className="text-[11px] break-words">{sistemaOrigem}</p>}
-          </div>
-
+        {/* Ações compactas */}
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--surface-subtle-alt)] px-4 py-2.5 @md:px-6">
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {(portalUrl || disponibilizacao?.hasAnyDataEmissao || hasAtraso) && (
               <button
@@ -450,231 +388,7 @@ export function GuiaResumoCard({
           </div>
         </div>
 
-        {/* Notificação recolhível de Contestação / Disponibilização da Guia */}
-        {disponibilizacao && disponibilizacao.hasAnyDataEmissao ? (
-          <div className="border-t border-[var(--border-primary)] bg-[var(--surface-card)]">
-            {(() => {
-              const lateCount = disponibilizacao.itens.filter(
-                (i) => i.disponibilizadaAposVencimento,
-              ).length;
-              const isLate = disponibilizacao.hasLateRelease;
-              return (
-                <>
-                  <button
-                    type="button"
-                    aria-expanded={contestacaoOpen}
-                    onClick={() => setContestacaoOpen((prev) => !prev)}
-                    className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors @md:px-6 ${
-                      isLate
-                        ? 'bg-[var(--orange)]/8 hover:bg-[var(--orange)]/12'
-                        : 'bg-[var(--surface-card)] hover:bg-[var(--surface-hover)]'
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
-                      {isLate ? (
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--orange)] sm:mt-0" />
-                      ) : (
-                        <CalendarCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--blue)] sm:mt-0" />
-                      )}
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`text-[13px] font-bold ${
-                              isLate ? 'text-[var(--orange)]' : 'text-[var(--text-primary)]'
-                            }`}
-                          >
-                            {isLate
-                              ? 'Você pode contestar!'
-                              : 'Disponibilização da guia no site'}
-                          </span>
-                          {isLate && (
-                            <span className="rounded border border-[var(--orange)]/40 bg-[var(--orange)]/10 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--orange)]">
-                              {lateCount}{' '}
-                              {lateCount === 1
-                                ? 'guia liberada após o vencimento'
-                                : 'guias liberadas após o vencimento'}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
-                          {isLate
-                            ? 'Clique para abrir a notificação, ver os detalhes e conferir o caminho no site da Prefeitura.'
-                            : 'Clique para consultar a data em que a guia ficou disponível no portal.'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--border-primary)] bg-[var(--surface-card)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
-                      <span>{contestacaoOpen ? 'Fechar' : 'Abrir'}</span>
-                      {contestacaoOpen ? (
-                        <ChevronUp className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      )}
-                    </span>
-                  </button>
-
-                  {contestacaoOpen && (
-                    <div className="border-t border-[var(--border-subtle)] px-4 py-4 @md:px-6">
-                      <div className="flex flex-col justify-between gap-2.5 @xl:flex-row @xl:items-center">
-                        <p className="text-[12px] font-medium text-[var(--text-secondary)]">
-                          {isLate
-                            ? 'A Prefeitura disponibilizou a guia depois da data de vencimento. Veja abaixo o resumo e como comprovar:'
-                            : 'Data oficial de disponibilização registrada no site da Prefeitura:'}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start @xl:self-auto">
-                          {onOpenEvidenciaTab && (
-                            <button
-                              type="button"
-                              onClick={onOpenEvidenciaTab}
-                              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--surface-card)] px-3 text-[11.5px] font-semibold text-[var(--blue)] transition-colors hover:bg-[var(--accent-soft)] whitespace-nowrap shrink-0"
-                            >
-                              <ShieldCheck className="h-3.5 w-3.5" />
-                              <span>Abrir aba Evidência</span>
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleCopyContestacao(
-                                'all-texto',
-                                disponibilizacao.textoCompletoContestacao,
-                              )
-                            }
-                            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--surface-subtle-alt)] px-3 text-[11.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] whitespace-nowrap shrink-0"
-                          >
-                            {copiedContestacaoId === 'all-texto' ? (
-                              <>
-                                <Check className="h-3.5 w-3.5 text-[var(--emerald)]" />
-                                <span>Texto copiado</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3.5 w-3.5 text-[var(--blue)]" />
-                                <span>Copiar resumo</span>
-                              </>
-                            )}
-                          </button>
-
-                          {allProofText && (
-                            <button
-                              type="button"
-                              onClick={() => void handleCopyContestacao('all-prova', allProofText)}
-                              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--accent-primary)] px-3 text-[11.5px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] whitespace-nowrap shrink-0"
-                            >
-                              {copiedContestacaoId === 'all-prova' ? (
-                                <>
-                                  <Check className="h-3.5 w-3.5" />
-                                  <span>Texto + evidência copiados</span>
-                                </>
-                              ) : (
-                                <>
-                                  <ShieldCheck className="h-3.5 w-3.5" />
-                                  <span>Copiar texto + evidência</span>
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-3 space-y-2.5">
-                        {disponibilizacao.itens.map((oc, idx) => {
-                          const evItem = toEvidenciaItem(oc);
-                          const copyRowKey = `row-prova-${idx}`;
-                          return (
-                            <div
-                              key={`${oc.tributo}-${oc.cadastro || idx}-${idx}`}
-                              className={`rounded-md border px-3.5 py-3 text-[12px] leading-relaxed ${
-                                oc.disponibilizadaAposVencimento
-                                  ? 'border-[var(--orange)]/40 bg-[var(--orange)]/5 text-[var(--text-primary)]'
-                                  : 'border-[var(--border-subtle)] bg-[var(--surface-subtle-alt)] text-[var(--text-secondary)]'
-                              }`}
-                            >
-                              <div className="mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-semibold">
-                                <span className="text-[var(--text-primary)]">
-                                  {oc.tributo}
-                                  {oc.cadastro ? ` · Cad. ${oc.cadastro}` : ''}
-                                  {oc.guiaRecolhimento ? ` · Guia ${oc.guiaRecolhimento}` : ''}
-                                </span>
-                                <span
-                                  className={
-                                    oc.disponibilizadaAposVencimento
-                                      ? 'font-mono text-[var(--orange)]'
-                                      : 'font-mono text-[var(--blue)]'
-                                  }
-                                >
-                                  Disponibilizada em {oc.dataEmissao}
-                                </span>
-                                <span className="font-mono text-[var(--text-muted)]">
-                                  Vencimento: {oc.vencimento}
-                                </span>
-                                {oc.disponibilizadaAposVencimento &&
-                                  oc.diasAposVencimento !== null && (
-                                    <span className="font-mono text-[var(--orange)]">
-                                      (+{oc.diasAposVencimento}{' '}
-                                      {oc.diasAposVencimento === 1 ? 'dia' : 'dias'} após venc.)
-                                    </span>
-                                  )}
-                              </div>
-
-                              <p className="break-words">{oc.texto}</p>
-
-                              <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedEvidencia(evItem)}
-                                  className="inline-flex h-7 items-center gap-1.5 rounded border border-[var(--border-primary)] bg-[var(--surface-card)] px-2.5 text-[11px] font-semibold text-[var(--blue)] transition-colors hover:bg-[var(--accent-soft)] whitespace-nowrap shrink-0"
-                                >
-                                  <ShieldCheck className="h-3.5 w-3.5" />
-                                  <span>Ver evidência e passo a passo</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => downloadDossieHtml(evItem)}
-                                  className="inline-flex h-7 items-center gap-1.5 rounded border border-[var(--border-primary)] bg-[var(--surface-card)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] whitespace-nowrap shrink-0"
-                                >
-                                  <FileText className="h-3.5 w-3.5 text-[var(--blue)]" />
-                                  <span>Baixar Comprovante (.html)</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleCopyContestacao(
-                                      copyRowKey,
-                                      buildContestacaoComEvidenciaText(evItem),
-                                    )
-                                  }
-                                  className="inline-flex h-7 items-center gap-1.5 rounded border border-[var(--border-primary)] bg-[var(--surface-card)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0"
-                                >
-                                  {copiedContestacaoId === copyRowKey ? (
-                                    <>
-                                      <Check className="h-3.5 w-3.5 text-[var(--emerald)]" />
-                                      <span>Copiado</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="h-3.5 w-3.5" />
-                                      <span>Copiar texto + link</span>
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </>
-              );
-            })()}
-          </div>
-        ) : hasAtraso ? (
+        {hasAtraso && !disponibilizacao?.hasAnyDataEmissao && (
           <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3.5 @md:px-6">
             <div className="flex items-start gap-2 text-[12px] text-[var(--text-muted)]">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--orange)]" />
@@ -689,7 +403,7 @@ export function GuiaResumoCard({
               </p>
             </div>
           </div>
-        ) : null}
+        )}
       </section>
 
       <EvidenciaModal

@@ -43,6 +43,7 @@ import {
   formatCpfCnpj,
   formatDateBR,
   isEmissaoAposVencimento,
+  resolveBinaryDestinacao,
   resolveUnmaskedContribuinte,
 } from '../utils/formatters.ts';
 import { buildDirectPortalUrl } from '../utils/portalUrls.ts';
@@ -140,13 +141,8 @@ function findImovelForCadastro(
   return null;
 }
 
-function formatDestinacaoLabel(raw?: string | null): string {
-  if (!raw) return '—';
-  if (/pr[oó]prio/i.test(raw)) return 'Próprio';
-  if (/locado/i.test(raw)) return 'Locado';
-  if (/terceiro/i.test(raw)) return 'Terceiros';
-  if (/vendido/i.test(raw)) return 'Vendido';
-  return raw.trim();
+function formatBinaryDestinacaoLabel(cpfCnpj?: string | null, nome?: string | null): string {
+  return resolveBinaryDestinacao({ cpfCnpj, nome }) === 'PRÓPRIO' ? 'Próprio' : 'Locado';
 }
 
 function resolveDueStatusMeta(rawDate: string | null | undefined): {
@@ -201,7 +197,7 @@ function toStandardizedRow(
   });
   const cpfCnpj = resolvedContrib.documento || formatCpfCnpj(data.imovel.cpfCnpjContribuinte);
   const contribuinte = resolvedContrib.nome || data.imovel.nomeContribuinte || '—';
-  const destinacao = formatDestinacaoLabel(imovelMatch?.destinacao || 'PRÓPRIO');
+  const destinacao = formatBinaryDestinacaoLabel(cpfCnpj, contribuinte);
 
   const situacaoPagamento = resolvePagamentoSituacao(item.situacao, item.valorFinal);
   const { contestar, observacao } = buildContestarInfo({
@@ -489,7 +485,7 @@ export function DownloadTabView({
         });
         const contribuinte = resolvedContrib.nome || g.contribuinte || res.contribuinte || '—';
         const cpfCnpj = resolvedContrib.documento || g.cpfCnpj || '—';
-        const destinacao = formatDestinacaoLabel(imovelMatch?.destinacao);
+        const destinacao = formatBinaryDestinacaoLabel(cpfCnpj, contribuinte);
 
         const situacaoPagamento = resolvePagamentoSituacao(g.situacao, g.valor);
         const { contestar, observacao: contestarObs } = buildContestarInfo({

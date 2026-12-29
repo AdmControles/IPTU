@@ -20,6 +20,7 @@ import {
   computeDueCountdown,
   formatDateBR,
   isEmissaoAposVencimento,
+  resolveBinaryDestinacao,
   resolveUnmaskedContribuinte,
 } from '../utils/formatters.ts';
 import { buildDirectPortalUrl } from '../utils/portalUrls.ts';
@@ -39,10 +40,6 @@ import {
   DestinacaoFilterBar,
   type DestinacaoFilter,
 } from './DestinacaoFilterBar.tsx';
-import {
-  EvidenciaTabView,
-  getOverdueEvidenciaItems,
-} from './EvidenciaTabView.tsx';
 import { GuiaResumoCard } from './GuiaResumoCard.tsx';
 
 interface FloripaWorkspaceViewProps {
@@ -54,13 +51,6 @@ interface FloripaWorkspaceViewProps {
   sharedEmittedByShareKey?: Record<string, BoletoEmissaoResult>;
   onEmittedShare?: (shareKey: string, result: BoletoEmissaoResult) => void;
   onRetry: () => void;
-}
-
-function normalizeDestinacao(raw?: string): DestinacaoTipo {
-  if (!raw) return 'PRÓPRIO';
-  if (/locado/i.test(raw)) return 'LOCADO';
-  if (/pr[oó]prio/i.test(raw)) return 'PRÓPRIO';
-  return 'OUTRO';
 }
 
 export function FloripaWorkspaceView({
@@ -83,9 +73,6 @@ export function FloripaWorkspaceView({
   });
 
   const primaryImovel = imoveis[0];
-  const floripaDestinacao: DestinacaoTipo = normalizeDestinacao(primaryImovel?.destinacao);
-  const floripaDestinacaoLabel =
-    floripaDestinacao === 'LOCADO' ? 'Locado' : 'Próprio';
   const floripaImovelNome = primaryImovel?.nomeImovel || 'Imóvel em Florianópolis';
 
   const resolvedContribuinte = useMemo(() => {
@@ -105,6 +92,13 @@ export function FloripaWorkspaceView({
     }
     return { nome: null, documento: null };
   }, [data, titulares]);
+
+  const floripaDestinacao: DestinacaoTipo = resolveBinaryDestinacao({
+    cpfCnpj: resolvedContribuinte.documento,
+    nome: resolvedContribuinte.nome,
+  });
+  const floripaDestinacaoLabel =
+    floripaDestinacao === 'LOCADO' ? 'Locado' : 'Próprio';
 
   const responsavelTexto = useMemo(() => {
     const { nome, documento } = resolvedContribuinte;
@@ -344,17 +338,6 @@ export function FloripaWorkspaceView({
 
   const individualItems = filteredBoletos.filter((i) => !i.isUnifiedOption);
   const individualCount = individualItems.length;
-  const overdueEvidenciaItems = useMemo(
-    () => getOverdueEvidenciaItems(filteredBoletos),
-    [filteredBoletos],
-  );
-  const hasContestarAlerta = overdueEvidenciaItems.some((item) => {
-    const lateDays = isEmissaoAposVencimento(
-      item.dataEmissaoIso || item.dataEmissao,
-      item.vencimentoIso || item.vencimento,
-    );
-    return lateDays !== null && lateDays > 0;
-  });
 
   function handleChangeTab(nextTab: CityWorkspaceTabId) {
     if (nextTab !== 'boleto') {
@@ -373,8 +356,6 @@ export function FloripaWorkspaceView({
             onChangeTab={handleChangeTab}
             emissaoCount={individualCount}
             boletoCount={individualCount}
-            evidenciaCount={overdueEvidenciaItems.length}
-            hasContestarAlerta={hasContestarAlerta}
             subHeaderSlot={
               <DestinacaoFilterBar
                 value={destinacaoFilter}
@@ -479,7 +460,6 @@ export function FloripaWorkspaceView({
                     sistemaOrigem="Prefeitura de Florianópolis · Portal Fazendário"
                     portalUrl={floripaPortalUrl}
                     disponibilizacao={resumoMetrics.disponibilizacao}
-                    onOpenEvidenciaTab={() => handleChangeTab('evidencia')}
                   />
                 ) : (
                   <div className="p-4 @md:p-6">
@@ -531,12 +511,6 @@ export function FloripaWorkspaceView({
                     emittingKeys={boletoState.emittingKeys}
                     onEnsureEmitted={boletoState.ensureEmitted}
                   />
-                </div>
-              )}
-
-              {activeTab === 'evidencia' && (
-                <div className="p-4 @md:p-6">
-                  <EvidenciaTabView items={filteredBoletos} />
                 </div>
               )}
             </div>

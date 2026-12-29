@@ -1,21 +1,22 @@
+import { useRef } from 'react';
 import {
   BookOpen,
+  CalendarClock,
   ClipboardList,
   Download,
   LayoutGrid,
   Map as MapIcon,
   PanelLeftClose,
   PanelLeftOpen,
-  Sparkles,
   X,
 } from 'lucide-react';
 
 export type NavTabId =
   | 'workspace'
+  | 'vencimentos'
   | 'mapa'
   | 'consultas'
   | 'download'
-  | 'leitura-ia'
   | 'metricas';
 
 interface NavItem {
@@ -36,6 +37,12 @@ const FEATURED_ITEM: NavItem = {
 
 const PRIMARY_ITEMS: NavItem[] = [
   {
+    id: 'vencimentos',
+    label: 'Vencimentos',
+    description: 'Agenda, atrasos e gráfico',
+    icon: CalendarClock,
+  },
+  {
     id: 'mapa',
     label: 'Mapa',
     description: 'Estados, cidades e valores',
@@ -53,12 +60,6 @@ const PRIMARY_ITEMS: NavItem[] = [
     description: 'Tabela unificada e CSV',
     icon: Download,
   },
-  {
-    id: 'leitura-ia',
-    label: 'Leitura IA (PDF)',
-    description: 'Extrator e auditoria Memorial',
-    icon: Sparkles,
-  },
 ];
 
 const SECONDARY_ITEMS: NavItem[] = [
@@ -75,6 +76,7 @@ interface AppSidebarProps {
   onSelectTab: (tab: NavTabId) => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
+  onExpand: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -84,12 +86,34 @@ export function AppSidebar({
   onSelectTab,
   collapsed,
   onToggleCollapse,
+  onExpand,
   mobileOpen,
   onCloseMobile,
 }: AppSidebarProps) {
+  const awaitingMouseLeaveRef = useRef(false);
+
   function handleSelect(tab: NavTabId) {
     onSelectTab(tab);
     onCloseMobile();
+  }
+
+  function handleCollapseClick() {
+    if (!collapsed) {
+      awaitingMouseLeaveRef.current = true;
+    } else {
+      awaitingMouseLeaveRef.current = false;
+    }
+    onToggleCollapse();
+  }
+
+  function handleDesktopMouseEnter() {
+    if (collapsed && !awaitingMouseLeaveRef.current) {
+      onExpand();
+    }
+  }
+
+  function handleDesktopMouseLeave() {
+    awaitingMouseLeaveRef.current = false;
   }
 
   function renderItem(item: NavItem, isCollapsed: boolean, quiet = false) {
@@ -114,9 +138,9 @@ export function AppSidebar({
                 : 'justify-between gap-2 px-3 py-2.5'
         } ${
           isActive
-            ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+            ? 'bg-[var(--accent-primary)] text-white shadow-xs'
             : isFeatured
-              ? 'border border-[var(--border-primary)] bg-[var(--accent-soft)] text-[var(--blue)] hover:bg-[var(--surface-hover)]'
+              ? 'bg-[var(--accent-soft)]/80 text-[var(--blue)] hover:bg-[var(--accent-soft)]'
               : quiet
                 ? 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
@@ -182,10 +206,10 @@ export function AppSidebar({
 
           <button
             type="button"
-            onClick={onToggleCollapse}
+            onClick={handleCollapseClick}
             title={isCollapsed ? 'Expandir menu' : 'Minimizar menu'}
             aria-label={isCollapsed ? 'Expandir menu' : 'Minimizar menu'}
-            className="hidden shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] md:inline-flex"
+            className="hidden shrink-0 items-center justify-center rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] md:inline-flex"
           >
             {isCollapsed ? (
               <PanelLeftOpen className="h-4 w-4" strokeWidth={1.8} />
@@ -229,6 +253,8 @@ export function AppSidebar({
       {/* Menu 1 Desktop */}
       <aside
         aria-label="Menu principal"
+        onMouseEnter={handleDesktopMouseEnter}
+        onMouseLeave={handleDesktopMouseLeave}
         className={`portal-menu-1 z-10 hidden shrink-0 flex-col border-r transition-[width] duration-200 ease-out md:flex md:h-full ${
           collapsed ? 'w-16' : 'w-52 xl:w-60'
         }`}

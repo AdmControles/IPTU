@@ -1,19 +1,17 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { FileCheck2, FileText, LayoutList, ShieldCheck } from 'lucide-react';
+import { FileCheck2, FileText, LayoutList } from 'lucide-react';
 import type {
   BoletoEmissaoResult,
   BoletoOptionItem,
 } from './BoletosChecklistSection.tsx';
 
-export type CityWorkspaceTabId = 'resumo' | 'emissao' | 'boleto' | 'evidencia';
+export type CityWorkspaceTabId = 'resumo' | 'emissao' | 'boleto';
 
 interface CityWorkspaceTabsProps {
   activeTab: CityWorkspaceTabId;
   onChangeTab: (tab: CityWorkspaceTabId) => void;
   emissaoCount: number;
   boletoCount: number;
-  evidenciaCount?: number;
-  hasContestarAlerta?: boolean;
   subHeaderSlot?: ReactNode;
 }
 
@@ -22,27 +20,17 @@ export function CityWorkspaceTabs({
   onChangeTab,
   emissaoCount,
   boletoCount,
-  evidenciaCount,
-  hasContestarAlerta = false,
   subHeaderSlot,
 }: CityWorkspaceTabsProps) {
   const tabs: Array<{
     id: CityWorkspaceTabId;
     label: string;
     count?: number;
-    alert?: boolean;
     icon: typeof LayoutList;
   }> = [
     { id: 'resumo', label: 'Resumo', icon: LayoutList },
     { id: 'emissao', label: 'Guias', count: emissaoCount, icon: FileCheck2 },
     { id: 'boleto', label: 'Leitura da Guia', count: boletoCount, icon: FileText },
-    {
-      id: 'evidencia',
-      label: 'Evidências',
-      count: evidenciaCount,
-      alert: hasContestarAlerta,
-      icon: ShieldCheck,
-    },
   ];
 
   return (
@@ -74,21 +62,17 @@ export function CityWorkspaceTabs({
                   className={`h-4 w-4 shrink-0 transition-colors ${
                     selected
                       ? 'text-[var(--blue)]'
-                      : tab.alert
-                        ? 'text-[var(--orange)]'
-                        : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
+                      : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
                   }`}
                   strokeWidth={selected ? 2.1 : 1.8}
                 />
                 <span>{tab.label}</span>
-                {typeof tab.count === 'number' && (tab.id !== 'evidencia' || tab.count > 0) && (
+                {typeof tab.count === 'number' && (
                   <span
                     className={`font-mono text-[11.5px] tabular-nums ${
-                      tab.alert
-                        ? 'font-semibold text-[var(--orange)]'
-                        : selected
-                          ? 'font-semibold text-[var(--blue)]'
-                          : 'text-[var(--text-muted)]'
+                      selected
+                        ? 'font-semibold text-[var(--blue)]'
+                        : 'text-[var(--text-muted)]'
                     }`}
                   >
                     ({tab.count})

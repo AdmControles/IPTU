@@ -17,7 +17,7 @@ import type { EvidenciaContestacaoItem } from '../utils/evidenciaDossie.ts';
 import { formatBRL, isEmissaoAposVencimento } from '../utils/formatters.ts';
 import { downloadBoletoPdfFile } from './CityWorkspaceTabs.tsx';
 
-export type DestinacaoTipo = 'PRÓPRIO' | 'LOCADO' | 'OUTRO';
+export type DestinacaoTipo = 'PRÓPRIO' | 'LOCADO';
 
 export interface BoletoEmissaoResult {
   pdfProxyUrl: string | null;

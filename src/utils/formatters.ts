@@ -171,7 +171,7 @@ export interface DueCountdownInfo {
   tone: 'danger' | 'warning' | 'normal';
 }
 
-function parseDateFlexible(raw: string | null | undefined): Date | null {
+export function parseDateFlexible(raw: string | null | undefined): Date | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
@@ -416,4 +416,61 @@ export function isBrfCnpjOrName(
   const normalizedName = (nome ?? '').trim();
   if (!normalizedName) return false;
   return /^\s*brf\b|\bbrf\s+(s\.?\s*a|brasil|pet|previd)/i.test(normalizedName);
+}
+
+/**
+ * Classificação estritamente binária (sem "Outro"):
+ * CNPJ/titular pertencente ao grupo BRF -> PRÓPRIO; demais -> LOCADO.
+ */
+export function resolveBinaryDestinacao(params: {
+  cpfCnpj?: string | null;
+  nome?: string | null;
+}): 'PRÓPRIO' | 'LOCADO' {
+  return isBrfCnpjOrName(params.cpfCnpj, params.nome) ? 'PRÓPRIO' : 'LOCADO';
+}
+
+export type TaxTypeId = 'IPTU' | 'LIXO' | 'ISS' | 'PARCELAMENTO' | 'OUTRAS';
+
+export interface TaxTypeOption {
+  id: TaxTypeId;
+  label: string;
+}
+
+export const TAX_TYPE_OPTIONS: TaxTypeOption[] = [
+  { id: 'IPTU', label: 'IPTU' },
+  { id: 'LIXO', label: 'Lixo' },
+  { id: 'ISS', label: 'ISS' },
+  { id: 'PARCELAMENTO', label: 'Parcelamento' },
+  { id: 'OUTRAS', label: 'Outras' },
+];
+
+export function classifyTaxType(
+  tributoRaw?: string | null,
+  fallbackCategoria?: 'IPTU' | 'Taxas' | string | null,
+): TaxTypeId {
+  const text = (tributoRaw ?? '').trim();
+  if (/\b(iss|issqn|nfs-?e)\b|servi[cç]o/i.test(text)) return 'ISS';
+  if (
+    /\b(lixo|tcrs|trsd|tlu|tlp|trs)\b|coleta|res[ií]duo|limpeza\s+p[uú]blica/i.test(text)
+  ) {
+    return 'LIXO';
+  }
+  if (/parcelamento|d[ií]vida\s+ativa|refis|acordo|negocia[cç]/i.test(text)) {
+    return 'PARCELAMENTO';
+  }
+  if (/\biptu\b|imposto\s+pred|territorial\s+urbano/i.test(text)) return 'IPTU';
+  if (fallbackCategoria === 'IPTU') return 'IPTU';
+  return 'OUTRAS';
+}
+
+export function matchesTaxTypes(type: TaxTypeId, selected: TaxTypeId[]): boolean {
+  if (selected.length === 0) return true;
+  return selected.includes(type);
+}
+
+export function formatTaxTypesLabel(selected: TaxTypeId[]): string {
+  if (selected.length === 0) return 'Todos os tipos';
+  return selected
+    .map((id) => TAX_TYPE_OPTIONS.find((opt) => opt.id === id)?.label ?? id)
+    .join(', ');
 }

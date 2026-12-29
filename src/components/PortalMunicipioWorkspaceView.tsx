@@ -5,6 +5,7 @@ import {
   analyzeDisponibilizacaoGuias,
   computeDueCountdown,
   isEmissaoAposVencimento,
+  resolveBinaryDestinacao,
   resolveUnmaskedContribuinte,
 } from '../utils/formatters.ts';
 import { buildDirectPortalUrl } from '../utils/portalUrls.ts';
@@ -32,10 +33,6 @@ import {
   DestinacaoFilterBar,
   type DestinacaoFilter,
 } from './DestinacaoFilterBar.tsx';
-import {
-  EvidenciaTabView,
-  getOverdueEvidenciaItems,
-} from './EvidenciaTabView.tsx';
 import { GuiaResumoCard } from './GuiaResumoCard.tsx';
 
 interface PortalMunicipioWorkspaceViewProps {
@@ -64,13 +61,6 @@ interface EnrichedGuia {
 function normalizeCadastro(raw?: string | null): string {
   if (!raw) return '';
   return raw.trim().toLowerCase().replace(/\s+/g, '').replace(/^0+/, '');
-}
-
-function normalizeDestinacao(raw?: string | null): DestinacaoTipo {
-  if (!raw) return 'OUTRO';
-  if (/pr[oó]prio/i.test(raw)) return 'PRÓPRIO';
-  if (/locado/i.test(raw)) return 'LOCADO';
-  return 'OUTRO';
 }
 
 function findImovelForCadastro(
@@ -234,15 +224,12 @@ export function PortalMunicipioWorkspaceView({
     return guias.map((guia) => {
       const cad = guia.cadastro?.trim() || fallbackCad;
       const imovelMatch = findImovelForCadastro(city.imoveis, cad);
-      const dest = normalizeDestinacao(imovelMatch?.destinacao);
-      const destLabel =
-        dest === 'PRÓPRIO'
-          ? 'Próprio'
-          : dest === 'LOCADO'
-            ? 'Locado'
-            : imovelMatch?.destinacao || 'Imóvel';
-
       const contrib = resolveGuiaContribuinte(guia, liveData, city);
+      const dest: DestinacaoTipo = resolveBinaryDestinacao({
+        cpfCnpj: contrib.cnpj,
+        nome: contrib.titularNome,
+      });
+      const destLabel = dest === 'PRÓPRIO' ? 'Próprio' : 'Locado';
       return {
         guia,
         cadastroNorm: normalizeCadastro(cad) || cad,
@@ -464,22 +451,6 @@ export function PortalMunicipioWorkspaceView({
     return boletoOptions.filter((item) => item.destinacao === destinacaoFilter);
   }, [boletoOptions, destinacaoFilter]);
 
-  const overdueEvidenciaItems = useMemo(
-    () => getOverdueEvidenciaItems(filteredBoletos),
-    [filteredBoletos],
-  );
-  const hasContestarAlerta = useMemo(
-    () =>
-      overdueEvidenciaItems.some((item) => {
-        const lateDays = isEmissaoAposVencimento(
-          item.dataEmissaoIso || item.dataEmissao,
-          item.vencimentoIso || item.vencimento,
-        );
-        return lateDays !== null && lateDays > 0;
-      }),
-    [overdueEvidenciaItems],
-  );
-
   function handleChangeTab(nextTab: CityWorkspaceTabId) {
     if (nextTab !== 'boleto') {
       setSelectedBoletoKey(null);
@@ -497,8 +468,6 @@ export function PortalMunicipioWorkspaceView({
             onChangeTab={handleChangeTab}
             emissaoCount={filteredBoletos.length}
             boletoCount={filteredBoletos.length}
-            evidenciaCount={overdueEvidenciaItems.length}
-            hasContestarAlerta={hasContestarAlerta}
             subHeaderSlot={
               <DestinacaoFilterBar
                 value={destinacaoFilter}
@@ -648,7 +617,6 @@ export function PortalMunicipioWorkspaceView({
                       liveData.portalUrl
                     }
                     disponibilizacao={unifiedStats.disponibilizacao}
-                    onOpenEvidenciaTab={() => handleChangeTab('evidencia')}
                   />
                 ) : separatedGroups.length === 0 ? (
                   <div className="p-4 @md:p-6">
@@ -727,7 +695,6 @@ export function PortalMunicipioWorkspaceView({
                           liveData.portalUrl
                         }
                         disponibilizacao={group.stats.disponibilizacao}
-                        onOpenEvidenciaTab={() => handleChangeTab('evidencia')}
                       />
                     ))}
                   </div>
@@ -769,12 +736,6 @@ export function PortalMunicipioWorkspaceView({
                     emittingKeys={boletoState.emittingKeys}
                     onEnsureEmitted={boletoState.ensureEmitted}
                   />
-                </div>
-              )}
-
-              {activeTab === 'evidencia' && (
-                <div className="p-4 @md:p-6">
-                  <EvidenciaTabView items={filteredBoletos} />
                 </div>
               )}
             </div>
